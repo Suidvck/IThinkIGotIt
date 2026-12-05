@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Project/Scenes/MainMenu.unity
+    guid: eaf0d705851b3d24b947a6b328106f63
+  - enabled: 1
+    path: Assets/_Project/Scenes/Vehicle_Sandbox.unity
+    guid: b43f9654bcb81044eaf4531be0a8d259
+  - enabled: 1
+    path: Assets/_Project/Scenes/Town_Greybox_MVP.unity
+    guid: becc9927db532ad4d88ae816cdb39d50
+  - enabled: 1
+    path: Assets/_Project/Scenes/Workshop_Test.unity
+    guid: 9864010167837b242bc8c54c48d672ff
+  m_configObjects:
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  m_UseUCBPForAssetBundles: 0

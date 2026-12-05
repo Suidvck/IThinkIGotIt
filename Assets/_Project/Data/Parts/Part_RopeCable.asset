@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: Part_RopeCable
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: rope_cable
+  displayName: "\u0E40\u0E0A\u0E37\u0E2D\u0E01\u0E2A\u0E25\u0E34\u0E07"
+  category: 5
+  description: "\u0E40\u0E0A\u0E37\u0E2D\u0E01\u0E2A\u0E25\u0E34\u0E07\u0E22\u0E36\u0E14\u0E42\u0E22\u0E07\u0E41\u0E1A\u0E1A\u0E22\u0E37\u0E14\u0E2B\u0E22\u0E38\u0E48\u0E19\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A\u0E25\u0E32\u0E01\u0E08\u0E39\u0E07\u0E2B\u0E23\u0E37\u0E2D\u0E41\u0E02\u0E27\u0E19\u0E19\u0E49\u0E33\u0E2B\u0E19\u0E31\u0E01"
+  prefab: {fileID: 453563581591907338, guid: 26fb52f2f7f6c424abf94f566a033d66, type: 3}
+  icon: {fileID: 21300000, guid: 2af35032a9549f54db6c507c0544653c, type: 3}
+  defaultSize: {x: 0.32, y: 0.32, z: 0.32}
+  baseMass: 3
+  defaultBreakForce: 14000
+  defaultBreakTorque: 10000
+  canBeWelded: 1
+  defaultJointType: Rope
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 15

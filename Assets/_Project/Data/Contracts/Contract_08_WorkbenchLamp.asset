@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6313aa9915439e47bc3d35b8dd9d501, type: 3}
+  m_Name: Contract_08_WorkbenchLamp
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.ContractSO
+  contractId: contract_08_workbench_lamp
+  title: "\u0E17\u0E33\u0E42\u0E15\u0E4A\u0E30\u0E17\u0E33\u0E07\u0E32\u0E19\u0E1E\u0E23\u0E49\u0E2D\u0E21\u0E42\u0E04\u0E21\u0E44\u0E1F\u0E40\u0E1B\u0E34\u0E14-\u0E1B\u0E34\u0E14\u0E44\u0E14\u0E49"
+  clientName: "\u0E0A\u0E48\u0E32\u0E07\u0E44\u0E21\u0E49\u0E40\u0E21\u0E37\u0E2D\u0E07\u0E40\u0E01\u0E48\u0E32"
+  archetype: 1
+  description: "\u0E17\u0E33\u0E42\u0E15\u0E4A\u0E30\u0E17\u0E33\u0E07\u0E32\u0E19\u0E0A\u0E48\u0E32\u0E07\u0E1E\u0E23\u0E49\u0E2D\u0E21\u0E42\u0E04\u0E21\u0E44\u0E1F\u0E42\u0E23\u0E07\u0E0A\u0E48\u0E32\u0E07\u0E17\u0E35\u0E48\u0E40\u0E1B\u0E34\u0E14-\u0E1B\u0E34\u0E14\u0E44\u0E14\u0E49\u0E14\u0E49\u0E27\u0E22\u0E2A\u0E27\u0E34\u0E15\u0E0A\u0E4C
+    \u0E41\u0E25\u0E49\u0E27\u0E2A\u0E48\u0E07\u0E17\u0E35\u0E48\u0E17\u0E48\u0E32\u0E40\u0E23\u0E37\u0E2D
+    A"
+  rewardMoney: 380
+  rewardReputation: 14
+  fineAmount: 150
+  deadlineDays: 4
+  deliveryZoneId: Zone_DockA
+  deliveryZoneDisplayName: "\u0E17\u0E48\u0E32\u0E40\u0E23\u0E37\u0E2D A"
+  conditions:
+  - conditionId: c8_goal
+    label: "\u0E44\u0E1B\u0E16\u0E36\u0E07\u0E08\u0E38\u0E14\u0E2A\u0E48\u0E07\u0E02\u0E2D\u0E07\u0E17\u0E48\u0E32\u0E40\u0E23\u0E37\u0E2D
+      A"
+    kind: 0
+    targetZoneId: Zone_DockA
+    targetCategory: 2
+    thresholdValue: 1
+    isRequired: 1
+  - conditionId: c8_table
+    label: "\u0E15\u0E34\u0E14\u0E42\u0E04\u0E23\u0E07\u0E42\u0E15\u0E4A\u0E30\u0E0A\u0E48\u0E32\u0E07\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22
+      1 \u0E15\u0E31\u0E27"
+    kind: 1
+    targetZoneId: 
+    targetCategory: 7
+    thresholdValue: 1
+    isRequired: 1
+  - conditionId: c8_lamp
+    label: "\u0E15\u0E34\u0E14\u0E42\u0E04\u0E21\u0E44\u0E1F\u0E42\u0E23\u0E07\u0E0A\u0E48\u0E32\u0E07\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22
+      1 \u0E15\u0E31\u0E27"
+    kind: 1
+    targetZoneId: 
+    targetCategory: 6
+    thresholdValue: 1
+    isRequired: 1
+  - conditionId: c8_switch
+    label: "\u0E15\u0E34\u0E14\u0E2A\u0E27\u0E34\u0E15\u0E0A\u0E4C\u0E04\u0E27\u0E1A\u0E04\u0E38\u0E21\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22
+      1 \u0E15\u0E31\u0E27"
+    kind: 1
+    targetZoneId: 
+    targetCategory: 4
+    thresholdValue: 1
+    isRequired: 1

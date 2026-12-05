@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: PartData_rice_cooker
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: rice_cooker
+  displayName: "\u0E2B\u0E21\u0E49\u0E2D\u0E2B\u0E38\u0E07\u0E02\u0E49\u0E32\u0E27\u0E27\u0E34\u0E48\u0E07\u0E44\u0E14\u0E49"
+  category: 8
+  description: "\u0E2B\u0E21\u0E49\u0E2D\u0E2B\u0E38\u0E07\u0E02\u0E49\u0E32\u0E27\u0E21\u0E35\u0E25\u0E49\u0E2D\u0E2A\u0E2D\u0E07\u0E02\u0E49\u0E32\u0E07
+    \u0E1D\u0E32\u0E40\u0E1B\u0E34\u0E14\u0E44\u0E14\u0E49 \u0E40\u0E2D\u0E32\u0E44\u0E27\u0E49\u0E02\u0E19\u0E02\u0E49\u0E32\u0E27\u0E44\u0E1B\u0E2A\u0E48\u0E07"
+  prefab: {fileID: 4339344580649824099, guid: c33271371d69f44449b13e76ef433da9, type: 3}
+  icon: {fileID: 0}
+  defaultSize: {x: 0.48, y: 0.5, z: 0.43}
+  baseMass: 6
+  defaultBreakForce: 900
+  defaultBreakTorque: 700
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 55

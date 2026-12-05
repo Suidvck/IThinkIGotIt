@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: Part_WoodPlank
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: wood_plank
+  displayName: "\u0E41\u0E1C\u0E48\u0E19\u0E44\u0E21\u0E49"
+  category: 0
+  description: "\u0E41\u0E1C\u0E48\u0E19\u0E44\u0E21\u0E49\u0E19\u0E49\u0E33\u0E2B\u0E19\u0E31\u0E01\u0E40\u0E1A\u0E32\u0E23\u0E32\u0E04\u0E32\u0E1B\u0E23\u0E30\u0E2B\u0E22\u0E31\u0E14
+    \u0E41\u0E15\u0E01\u0E2B\u0E31\u0E01\u0E07\u0E48\u0E32\u0E22\u0E40\u0E21\u0E37\u0E48\u0E2D\u0E23\u0E31\u0E1A\u0E41\u0E23\u0E07\u0E2B\u0E19\u0E31\u0E01"
+  prefab: {fileID: 750697282782079869, guid: 64dfd5f5f053ebd46b13bfde813ebaec, type: 3}
+  icon: {fileID: 21300000, guid: 523b3b77d37f6e34cb061436e20413f2, type: 3}
+  defaultSize: {x: 0.45, y: 0.12, z: 2}
+  baseMass: 4
+  defaultBreakForce: 5500
+  defaultBreakTorque: 4000
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 10

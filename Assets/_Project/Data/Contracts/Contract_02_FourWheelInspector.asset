@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6313aa9915439e47bc3d35b8dd9d501, type: 3}
+  m_Name: Contract_02_FourWheelInspector
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.ContractSO
+  contractId: contract_02_four_wheeler
+  title: "\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E20\u0E32\u0E1E\u0E23\u0E16 4 \u0E25\u0E49\u0E2D"
+  clientName: "\u0E01\u0E23\u0E21\u0E01\u0E32\u0E23\u0E02\u0E19\u0E2A\u0E48\u0E07\u0E40\u0E21\u0E37\u0E2D\u0E07"
+  archetype: 1
+  description: "\u0E19\u0E33\u0E23\u0E16\u0E17\u0E35\u0E48\u0E21\u0E35\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22
+    4 \u0E25\u0E49\u0E2D\u0E44\u0E1B\u0E2A\u0E48\u0E07\u0E17\u0E35\u0E48\u0E17\u0E48\u0E32\u0E40\u0E23\u0E37\u0E2D
+    A \u0E41\u0E25\u0E30\u0E17\u0E33\u0E04\u0E27\u0E32\u0E21\u0E40\u0E23\u0E47\u0E27\u0E43\u0E2B\u0E49\u0E16\u0E36\u0E07
+    6 \u0E21./\u0E27\u0E34\u0E19\u0E32\u0E17\u0E35"
+  rewardMoney: 260
+  rewardReputation: 10
+  fineAmount: 110
+  deadlineDays: 3
+  deliveryZoneId: Zone_DockA
+  deliveryZoneDisplayName: "\u0E17\u0E48\u0E32\u0E40\u0E23\u0E37\u0E2D A"
+  conditions:
+  - conditionId: c2_goal
+    label: "\u0E44\u0E1B\u0E16\u0E36\u0E07\u0E08\u0E38\u0E14\u0E2A\u0E48\u0E07\u0E02\u0E2D\u0E07\u0E17\u0E48\u0E32\u0E40\u0E23\u0E37\u0E2D
+      A"
+    kind: 0
+    targetZoneId: Zone_DockA
+    targetCategory: 2
+    thresholdValue: 1
+    isRequired: 1
+  - conditionId: c2_wheels
+    label: "\u0E15\u0E34\u0E14\u0E25\u0E49\u0E2D\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22
+      4 \u0E25\u0E49\u0E2D"
+    kind: 1
+    targetZoneId: 
+    targetCategory: 2
+    thresholdValue: 4
+    isRequired: 1
+  - conditionId: c2_speed
+    label: "\u0E17\u0E33\u0E04\u0E27\u0E32\u0E21\u0E40\u0E23\u0E47\u0E27\u0E16\u0E36\u0E07
+      6.0 \u0E21./\u0E27\u0E34\u0E19\u0E32\u0E17\u0E35"
+    kind: 3
+    targetZoneId: 
+    targetCategory: 2
+    thresholdValue: 6
+    isRequired: 0

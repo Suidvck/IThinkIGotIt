@@ -1,0 +1,25 @@
+{
+    "name": "ITGI.Editor",
+    "rootNamespace": "ITGI.Editor",
+    "references": [
+        "ITGI.Core",
+        "ITGI.Data",
+        "ITGI.Simulation",
+        "ITGI.BuildSystem",
+        "ITGI.Gameplay",
+        "ITGI.UI",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

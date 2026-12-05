@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fbd4f83591621e459fbfd0a475b626b, type: 3}
+  m_Name: TraitCatalog_M3
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.TraitCatalogSO
+  traits:
+  - {fileID: 11400000, guid: 0e64f9277deace34bbecf65ff9ba922e, type: 2}
+  - {fileID: 11400000, guid: 3e397f88cb0fe3443ae1e720f9a59e27, type: 2}
+  - {fileID: 11400000, guid: 79b383488393b5246ab2c72f64ae905f, type: 2}
+  - {fileID: 11400000, guid: 67ffdae2e00532248b073581f434f7be, type: 2}
+  - {fileID: 11400000, guid: 7179303f0b4d24948a0618127e604c50, type: 2}

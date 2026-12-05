@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: Part_MetalPlate
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: metal_plate
+  displayName: "\u0E41\u0E1C\u0E48\u0E19\u0E40\u0E2B\u0E25\u0E47\u0E01"
+  category: 0
+  description: "\u0E41\u0E1C\u0E48\u0E19\u0E40\u0E2B\u0E25\u0E47\u0E01\u0E10\u0E32\u0E19\u0E01\u0E27\u0E49\u0E32\u0E07\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A\u0E27\u0E32\u0E07\u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E22\u0E19\u0E15\u0E4C
+    \u0E40\u0E1A\u0E32\u0E30 \u0E41\u0E25\u0E30\u0E1A\u0E23\u0E23\u0E17\u0E38\u0E01\u0E02\u0E2D\u0E07"
+  prefab: {fileID: 7819430531740078623, guid: 1b2a8f8ad057e1244b54d12b82a1f9de, type: 3}
+  icon: {fileID: 21300000, guid: 4e8a5de60c374484b8591f9366227663, type: 3}
+  defaultSize: {x: 1.5, y: 0.12, z: 1.5}
+  baseMass: 15
+  defaultBreakForce: 22000
+  defaultBreakTorque: 18000
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 30

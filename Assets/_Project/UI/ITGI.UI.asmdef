@@ -1,0 +1,20 @@
+{
+    "name": "ITGI.UI",
+    "rootNamespace": "ITGI.UI",
+    "references": [
+        "ITGI.Core",
+        "ITGI.Data",
+        "ITGI.Gameplay",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

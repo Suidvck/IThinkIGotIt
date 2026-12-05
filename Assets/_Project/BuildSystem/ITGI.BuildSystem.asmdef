@@ -1,0 +1,19 @@
+{
+    "name": "ITGI.BuildSystem",
+    "rootNamespace": "ITGI.BuildSystem",
+    "references": [
+        "ITGI.Core",
+        "ITGI.Data",
+        "ITGI.Simulation",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

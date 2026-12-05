@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: Part_DriverSeat
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: driver_seat
+  displayName: "\u0E40\u0E1A\u0E32\u0E30\u0E04\u0E19\u0E02\u0E31\u0E1A"
+  category: 4
+  description: "\u0E40\u0E1A\u0E32\u0E30\u0E04\u0E27\u0E1A\u0E04\u0E38\u0E21\u0E2B\u0E25\u0E31\u0E01
+    \u0E15\u0E48\u0E2D\u0E2A\u0E32\u0E22\u0E44\u0E1F\u0E44\u0E1B\u0E17\u0E35\u0E48\u0E25\u0E49\u0E2D\u0E41\u0E25\u0E30\u0E21\u0E2D\u0E40\u0E15\u0E2D\u0E23\u0E4C\u0E41\u0E25\u0E49\u0E27\u0E01\u0E14
+    F \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E02\u0E31\u0E1A"
+  prefab: {fileID: 4144497422725246046, guid: dfe7cf3fff237b547bb13c84a1e3530f, type: 3}
+  icon: {fileID: 21300000, guid: 8102c21d84d4a7f4b8dc9b4332ac0356, type: 3}
+  defaultSize: {x: 0.75, y: 0.95, z: 0.85}
+  baseMass: 20
+  defaultBreakForce: 20000
+  defaultBreakTorque: 16000
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 1
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 60

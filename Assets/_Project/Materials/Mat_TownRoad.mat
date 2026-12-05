@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_TownRoad
+  m_Shader: {fileID: 4800000, guid: 0ba18dbf46bda684298f6e1e7ece03f0, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _USEWORLDTRIPLANAR_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: dbedb0d5b24da3c4e8ba48a114ee1adf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PaperGrainMap:
+        m_Texture: {fileID: 2800000, guid: 717c4ffe69f1a114cb29f2ace91c4a42, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BrushWarpStrength: 0.14
+    - _CreaseInkStrength: 0.65
+    - _CreaseInkWidth: 1.65
+    - _OutlineEnabled: 0
+    - _OutlineJitter: 0.08
+    - _OutlineMaxWidth: 0.055
+    - _OutlineMinWidth: 0.008
+    - _OutlineSmoothNormal: 0.85
+    - _OutlineWidth: 0.014
+    - _PaperScale: 3
+    - _PaperStrength: 0.26
+    - _PigmentPoolStrength: 0.28
+    - _RampSmoothness: 0.42
+    - _RampThreshold: 0.08
+    - _RimStrength: 0.14
+    - _UseWorldTriplanar: 1
+    - _WorldTiling: 0.16
+    m_Colors:
+    - _BaseColor: {r: 0.95, g: 0.93, b: 0.9, a: 1}
+    - _InkColor: {r: 0.118, g: 0.106, b: 0.094, a: 1}
+    - _LightTint: {r: 1.06, g: 1.01, b: 0.92, a: 1}
+    - _RimColor: {r: 1, g: 0.97, b: 0.9, a: 1}
+    - _ShadowColor: {r: 0.56, g: 0.56, b: 0.66, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

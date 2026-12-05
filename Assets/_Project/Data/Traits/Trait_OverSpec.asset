@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59cdd13c28d15ff44a551a6731d2a154, type: 3}
+  m_Name: Trait_OverSpec
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.HiddenTraitSO
+  traitId: trait_over_spec
+  displayName: Over-Spec
+  traitType: 5
+  isPositive: 1
+  description: Lucky black-market gem! Boosts actuator power (+45%) and structural
+    break tolerance (+35%).
+  torqueMultiplier: 1.45
+  breakForceMultiplier: 1.35
+  breakTorqueMultiplier: 1.35
+  cueThreshold: 0.4
+  criticalThreshold: 0.95
+  heatBuildupRate: 0.45
+  heatCooldownRate: 0.22
+  loosenRate: 0.28
+  misalignmentSteerBias: 9.5
+  misalignmentWobbleAmplitude: 4.5
+  misalignmentDragTorque: 110
+  selectionWeight: 0.75
+  preferredCategories: 000000000100000002000000030000000400000005000000

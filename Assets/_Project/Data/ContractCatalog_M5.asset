@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11fc7e149e8ffa14e8a9ed00e8a1052e, type: 3}
+  m_Name: ContractCatalog_M5
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.ContractCatalogSO
+  contracts:
+  - {fileID: 11400000, guid: 82c8888cdfebacf43b6ad75cc1b2d6b1, type: 2}
+  - {fileID: 11400000, guid: b9b3b0b250adcfa4d80046a135295662, type: 2}
+  - {fileID: 11400000, guid: a1b0587dac924f34bb3ad682e5d1a13c, type: 2}
+  - {fileID: 11400000, guid: 5f018ad10ac5c1c449290898d84417f8, type: 2}
+  - {fileID: 11400000, guid: a7378912a7a60fa438ca820aab8b3b4e, type: 2}
+  - {fileID: 11400000, guid: 63300b4e5201fe0468a8d7f558abda53, type: 2}
+  - {fileID: 11400000, guid: 1a396fb16633df2439c506a700e190ed, type: 2}
+  - {fileID: 11400000, guid: 76c247c1cf1e43a44b02237c44e00b40, type: 2}
+  - {fileID: 11400000, guid: 4fc5d6cec70edae45bcd4230addb6c0f, type: 2}
+  - {fileID: 11400000, guid: 2cb6f62668b2b474fa8140ce5352cdcb, type: 2}
+  - {fileID: 11400000, guid: 6627cbf90a7fa1b4590366ad08bd00c3, type: 2}
+  - {fileID: 11400000, guid: 34374f28d5928bd4eb9baf347b20b18c, type: 2}

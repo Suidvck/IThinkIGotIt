@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: Part_SteelBeam
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: steel_beam
+  displayName: "\u0E04\u0E32\u0E19\u0E40\u0E2B\u0E25\u0E47\u0E01"
+  category: 0
+  description: "\u0E04\u0E32\u0E19\u0E40\u0E2B\u0E25\u0E47\u0E01\u0E42\u0E04\u0E23\u0E07\u0E2A\u0E23\u0E49\u0E32\u0E07\u0E41\u0E02\u0E47\u0E07\u0E41\u0E23\u0E07\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A\u0E17\u0E33\u0E41\u0E0A\u0E2A\u0E0B\u0E35\u0E23\u0E16"
+  prefab: {fileID: 2053434959638864471, guid: 2f4e7b078f87b6447b912731246a5cc3, type: 3}
+  icon: {fileID: 21300000, guid: 452b4a78e6a3ca74a8c53da10a5a4316, type: 3}
+  defaultSize: {x: 0.25, y: 0.25, z: 2}
+  baseMass: 12
+  defaultBreakForce: 18000
+  defaultBreakTorque: 14000
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 25

@@ -1,0 +1,20 @@
+{
+    "name": "ITGI.Gameplay",
+    "rootNamespace": "ITGI.Gameplay",
+    "references": [
+        "ITGI.Core",
+        "ITGI.Data",
+        "ITGI.Simulation",
+        "ITGI.BuildSystem",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59cdd13c28d15ff44a551a6731d2a154, type: 3}
+  m_Name: Trait_Brittle
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.HiddenTraitSO
+  traitId: trait_brittle
+  displayName: Brittle
+  traitType: 3
+  isPositive: 0
+  description: Micro-fractured alloy (-70% joint break strength). Emits sparks and
+    snaps easily on impact.
+  torqueMultiplier: 1
+  breakForceMultiplier: 0.3
+  breakTorqueMultiplier: 0.3
+  cueThreshold: 0.25
+  criticalThreshold: 0.8
+  heatBuildupRate: 0.45
+  heatCooldownRate: 0.22
+  loosenRate: 0.28
+  misalignmentSteerBias: 9.5
+  misalignmentWobbleAmplitude: 4.5
+  misalignmentDragTorque: 110
+  selectionWeight: 1.2
+  preferredCategories: 00000000010000000200000005000000

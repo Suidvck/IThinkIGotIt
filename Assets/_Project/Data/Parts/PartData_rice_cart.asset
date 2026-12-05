@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: PartData_rice_cart
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: rice_cart
+  displayName: "\u0E23\u0E16\u0E40\u0E02\u0E47\u0E19\u0E02\u0E49\u0E32\u0E27"
+  category: 9
+  description: "\u0E23\u0E16\u0E40\u0E02\u0E47\u0E19\u0E2A\u0E2D\u0E07\u0E25\u0E49\u0E2D
+    \u0E01\u0E23\u0E30\u0E1A\u0E30\u0E40\u0E17\u0E02\u0E49\u0E32\u0E27\u0E44\u0E14\u0E49
+    \u0E40\u0E2B\u0E21\u0E32\u0E30\u0E01\u0E31\u0E1A\u0E07\u0E32\u0E19\u0E02\u0E19\u0E02\u0E2D\u0E07\u0E02\u0E36\u0E49\u0E19\u0E40\u0E02\u0E32"
+  prefab: {fileID: 1709497945757045524, guid: 6242df3b3707f1e498ca160834e52d49, type: 3}
+  icon: {fileID: 0}
+  defaultSize: {x: 0.9, y: 0.76, z: 1.57}
+  baseMass: 8
+  defaultBreakForce: 900
+  defaultBreakTorque: 700
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 60

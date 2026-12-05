@@ -1,0 +1,29 @@
+{
+    "name": "ITGI.Tests.Editor",
+    "rootNamespace": "ITGI.Tests.Editor",
+    "references": [
+        "ITGI.Core",
+        "ITGI.Data",
+        "ITGI.Simulation",
+        "ITGI.BuildSystem",
+        "ITGI.Gameplay",
+        "ITGI.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

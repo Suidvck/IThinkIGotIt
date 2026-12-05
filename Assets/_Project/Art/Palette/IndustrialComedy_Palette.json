@@ -1,0 +1,109 @@
+{
+  "paletteName": "Industrial Comedy",
+  "project": "I THINK I GOT IT.",
+  "milestone": "M1",
+  "colors": [
+    {
+      "id": "industrial_yellow",
+      "name": "Industrial Yellow",
+      "hex": "#FFD43B",
+      "rgb255": [
+        255,
+        212,
+        59
+      ],
+      "rgb01": [
+        1.0,
+        0.8314,
+        0.2314
+      ],
+      "usage": "Primary accent, active highlights, Build UI, hazard trim",
+      "textureFile": "Tex_IndustrialYellow.png"
+    },
+    {
+      "id": "charcoal",
+      "name": "Charcoal",
+      "hex": "#202124",
+      "rgb255": [
+        32,
+        33,
+        36
+      ],
+      "rgb01": [
+        0.1255,
+        0.1294,
+        0.1412
+      ],
+      "usage": "Outlines, heavy frames, rubber, dark UI backgrounds",
+      "textureFile": "Tex_Charcoal.png"
+    },
+    {
+      "id": "steel_gray",
+      "name": "Steel Gray",
+      "hex": "#70777F",
+      "rgb255": [
+        112,
+        119,
+        127
+      ],
+      "rgb01": [
+        0.4392,
+        0.4667,
+        0.498
+      ],
+      "usage": "Structural beams, plates, metallic surfaces",
+      "textureFile": "Tex_SteelGray.png"
+    },
+    {
+      "id": "off_white",
+      "name": "Off-White",
+      "hex": "#F5F3EC",
+      "rgb255": [
+        245,
+        243,
+        236
+      ],
+      "rgb01": [
+        0.9608,
+        0.9529,
+        0.9255
+      ],
+      "usage": "Clean panels, labels, blueprint/UI backgrounds",
+      "textureFile": "Tex_OffWhite.png"
+    },
+    {
+      "id": "warning_orange",
+      "name": "Warning Orange",
+      "hex": "#FF8C32",
+      "rgb255": [
+        255,
+        140,
+        50
+      ],
+      "rgb01": [
+        1.0,
+        0.549,
+        0.1961
+      ],
+      "usage": "Simulate mode, caution accents, moving/active parts",
+      "textureFile": "Tex_WarningOrange.png"
+    },
+    {
+      "id": "rust_red",
+      "name": "Rust Red",
+      "hex": "#C94C38",
+      "rgb255": [
+        201,
+        76,
+        56
+      ],
+      "rgb01": [
+        0.7882,
+        0.298,
+        0.2196
+      ],
+      "usage": "Errors, invalid placement, worn/defect accents",
+      "textureFile": "Tex_RustRed.png"
+    }
+  ]
+}

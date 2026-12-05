@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0335e81e54e7204086bde54fdc8e762, type: 3}
+  m_Name: PartData_water_pump
+  m_EditorClassIdentifier: ITGI.Data::ITGI.Data.PartDataSO
+  partId: water_pump
+  displayName: "\u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E2A\u0E39\u0E1A\u0E19\u0E49\u0E33\u0E1F\u0E32\u0E23\u0E4C\u0E21"
+  category: 9
+  description: "\u0E1B\u0E31\u0E4A\u0E21\u0E19\u0E49\u0E33\u0E21\u0E2D\u0E40\u0E15\u0E2D\u0E23\u0E4C\u0E40\u0E01\u0E29\u0E15\u0E23
+    \u0E43\u0E0A\u0E49\u0E14\u0E39\u0E14\u0E19\u0E49\u0E33\u0E40\u0E02\u0E49\u0E32\u0E19\u0E32\u0E44\u0E14\u0E49\u0E14\u0E49\u0E27\u0E22"
+  prefab: {fileID: 5915338930256990073, guid: f1e9178b78d1bd046ad7078c55b9f017, type: 3}
+  icon: {fileID: 0}
+  defaultSize: {x: 0.66, y: 1.01, z: 0.8}
+  baseMass: 13
+  defaultBreakForce: 900
+  defaultBreakTorque: 700
+  canBeWelded: 1
+  defaultJointType: Fixed
+  isControlSource: 0
+  isActuator: 0
+  defaultBindingName: Throttle
+  basePrice: 90

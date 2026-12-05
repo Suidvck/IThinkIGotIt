@@ -1,0 +1,221 @@
+using System.Collections.Generic;
+using System.Text;
+using ITGI.Core;
+using ITGI.Gameplay;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ITGI.UI
+{
+    /// <summary>
+    /// Dedicated Build Mode Wiring overlay showing active Control Source selection,
+    /// binding channel buttons (Throttle, Steer, Brake, Action1/2, Winch, Horn, Lights, Toggle),
+    /// and a live summary of current contraption wires.
+    /// </summary>
+    public class WiringHUD : MonoBehaviour
+    {
+        [Header("Controller")]
+        [SerializeField] private WorkshopController workshopController;
+
+        [Header("Panel & Controls")]
+        [SerializeField] private GameObject wiringPanelRoot;
+        [SerializeField] private Text statusHeaderText;
+        [SerializeField] private Text activeBindingText;
+        [SerializeField] private Text wireListText;
+        [SerializeField] private Button clearSelectionButton;
+        [SerializeField] private Button exitWiringButton;
+        [SerializeField] private List<Button> bindingButtons = new List<Button>();
+        [SerializeField] private List<Image> bindingButtonBackgrounds = new List<Image>();
+
+        private void Awake()
+        {
+            if (workshopController == null)
+            {
+                workshopController = FindFirstObjectByType<WorkshopController>();
+            }
+        }
+
+        private void OnEnable()
+        {
+            BindButtons();
+            EventBus.Subscribe<WiringModeChangedEvent>(OnWiringModeChanged);
+            EventBus.Subscribe<WireSelectionChangedEvent>(OnWireSelectionChanged);
+            EventBus.Subscribe<WireAddedEvent>(OnWireChanged);
+            EventBus.Subscribe<WireRemovedEvent>(OnWireChanged);
+            EventBus.Subscribe<BlueprintLoadedEvent>(OnBlueprintLoaded);
+            EventBus.Subscribe<ModeChangedEvent>(OnModeChanged);
+        }
+
+        private void Start()
+        {
+            RefreshAll();
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<WiringModeChangedEvent>(OnWiringModeChanged);
+            EventBus.Unsubscribe<WireSelectionChangedEvent>(OnWireSelectionChanged);
+            EventBus.Unsubscribe<WireAddedEvent>(OnWireChanged);
+            EventBus.Unsubscribe<WireRemovedEvent>(OnWireChanged);
+            EventBus.Unsubscribe<BlueprintLoadedEvent>(OnBlueprintLoaded);
+            EventBus.Unsubscribe<ModeChangedEvent>(OnModeChanged);
+        }
+
+        public void ConfigureReferences(
+            WorkshopController controller,
+            GameObject panelRoot,
+            Text headerText,
+            Text bindingText,
+            Text listText,
+            Button clearBtn,
+            Button exitBtn,
+            List<Button> bindButtons,
+            List<Image> bindBgImages)
+        {
+            workshopController = controller;
+            wiringPanelRoot = panelRoot;
+            statusHeaderText = headerText;
+            activeBindingText = bindingText;
+            wireListText = listText;
+            clearSelectionButton = clearBtn;
+            exitWiringButton = exitBtn;
+            bindingButtons = bindButtons ?? new List<Button>();
+            bindingButtonBackgrounds = bindBgImages ?? new List<Image>();
+        }
+
+        private void BindButtons()
+        {
+            if (clearSelectionButton != null)
+            {
+                clearSelectionButton.onClick.RemoveAllListeners();
+                clearSelectionButton.onClick.AddListener(() => workshopController?.ClearWiringSelection());
+            }
+
+            if (exitWiringButton != null)
+            {
+                exitWiringButton.onClick.RemoveAllListeners();
+                exitWiringButton.onClick.AddListener(() => workshopController?.ToggleWiringMode());
+            }
+
+            for (int i = 0; i < bindingButtons.Count && i < InputBindings.All.Length; i++)
+            {
+                string binding = InputBindings.All[i];
+                Button btn = bindingButtons[i];
+                if (btn != null)
+                {
+                    btn.onClick.RemoveAllListeners();
+                    btn.onClick.AddListener(() => workshopController?.SetWireBinding(binding));
+                }
+            }
+        }
+
+        public void RefreshAll()
+        {
+            bool visible = workshopController != null
+                && workshopController.CurrentMode == WorkshopMode.Build
+                && workshopController.IsWiringMode;
+
+            if (wiringPanelRoot != null)
+            {
+                wiringPanelRoot.SetActive(visible);
+            }
+
+            if (!visible)
+            {
+                return;
+            }
+
+            RefreshSelection();
+            RefreshWireList();
+        }
+
+        private void RefreshSelection()
+        {
+            if (workshopController == null)
+            {
+                return;
+            }
+
+            string sourceId = workshopController.SelectedWireSourceId;
+            string sourceName = workshopController.SelectedWireSourceName;
+            string activeBinding = workshopController.ActiveWireBinding;
+
+            if (statusHeaderText != null)
+            {
+                string bindingTh = CleanUITheme.LocalizeBindingName(activeBinding);
+                statusHeaderText.text = string.IsNullOrEmpty(sourceId)
+                    ? "ขั้นที่ 1: คลิกเบาะคนขับ หรือ สวิตช์ควบคุม"
+                    : $"ขั้นที่ 2: {sourceName} → คลิก ล้อ/มอเตอร์ [{bindingTh}] (คลิกขวา ยกเลิก)";
+                statusHeaderText.color = string.IsNullOrEmpty(sourceId)
+                    ? CleanUITheme.TextPrimary
+                    : CleanUITheme.TextAmber;
+            }
+
+            if (activeBindingText != null)
+            {
+                activeBindingText.text = $"สัญญาณ [Q/E/ลูกกลิ้ง]: {CleanUITheme.LocalizeBindingName(activeBinding)}";
+                activeBindingText.color = CleanUITheme.TextSecondary;
+            }
+
+            for (int i = 0; i < bindingButtons.Count && i < InputBindings.All.Length; i++)
+            {
+                bool selected = InputBindings.All[i] == activeBinding;
+                Button btn = bindingButtons[i];
+                if (btn != null)
+                {
+                    CleanRoundedSurface surface = btn.GetComponent<CleanRoundedSurface>();
+                    if (surface != null)
+                    {
+                        surface.SetStyle(selected ? CleanSurfaceKind.ButtonPrimary : CleanSurfaceKind.ButtonSecondary);
+                        Text lbl = btn.GetComponentInChildren<Text>();
+                        if (lbl != null) lbl.color = selected ? CleanUITheme.TextOnAmber : CleanUITheme.TextPrimary;
+                    }
+                    else if (i < bindingButtonBackgrounds.Count && bindingButtonBackgrounds[i] != null)
+                    {
+                        bindingButtonBackgrounds[i].color = selected ? WorkshopHUD.PaperWarmYellow : WorkshopHUD.ParchmentPaper;
+                    }
+                }
+            }
+        }
+
+        private void RefreshWireList()
+        {
+            if (wireListText == null || workshopController == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<BlueprintWireData> wires = workshopController.CurrentWires;
+            if (wires == null || wires.Count == 0)
+            {
+                wireListText.text = "ยังไม่มีสายควบคุมที่เชื่อมต่อ";
+                return;
+            }
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine($"สายที่เชื่อมต่อแล้ว ({wires.Count} เส้น):");
+            int maxShown = Mathf.Min(wires.Count, 8);
+            for (int i = 0; i < maxShown; i++)
+            {
+                BlueprintWireData w = wires[i];
+                string src = workshopController.GetPartDisplayLabel(w.sourcePartId);
+                string dst = workshopController.GetPartDisplayLabel(w.targetPartId);
+                sb.AppendLine($"• {src} [{CleanUITheme.LocalizeBindingName(w.bindingName)}] → {dst}");
+            }
+
+            if (wires.Count > maxShown)
+            {
+                sb.AppendLine($"... และอีก {wires.Count - maxShown} เส้น");
+            }
+
+            wireListText.text = sb.ToString();
+        }
+
+        private void OnWiringModeChanged(WiringModeChangedEvent evt) => RefreshAll();
+        private void OnWireSelectionChanged(WireSelectionChangedEvent evt) => RefreshSelection();
+        private void OnWireChanged(WireAddedEvent evt) => RefreshWireList();
+        private void OnWireChanged(WireRemovedEvent evt) => RefreshWireList();
+        private void OnBlueprintLoaded(BlueprintLoadedEvent evt) => RefreshAll();
+        private void OnModeChanged(ModeChangedEvent evt) => RefreshAll();
+    }
+}
