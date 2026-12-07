@@ -26,6 +26,12 @@ namespace ITGI.UI
         [SerializeField] private Button exitWiringButton;
         [SerializeField] private List<Button> bindingButtons = new List<Button>();
         [SerializeField] private List<Image> bindingButtonBackgrounds = new List<Image>();
+        [SerializeField] private float mobileTopOffsetY = 84f;
+
+        private Vector2 desktopPanelAnchoredPos;
+        private bool cachedDesktopPanelPos;
+
+        public RectTransform WiringPanelRect => wiringPanelRoot != null ? wiringPanelRoot.transform as RectTransform : null;
 
         private void Awake()
         {
@@ -33,6 +39,7 @@ namespace ITGI.UI
             {
                 workshopController = FindFirstObjectByType<WorkshopController>();
             }
+            CacheDesktopPanelPosition();
         }
 
         private void OnEnable()
@@ -44,10 +51,13 @@ namespace ITGI.UI
             EventBus.Subscribe<WireRemovedEvent>(OnWireChanged);
             EventBus.Subscribe<BlueprintLoadedEvent>(OnBlueprintLoaded);
             EventBus.Subscribe<ModeChangedEvent>(OnModeChanged);
+            EventBus.Subscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
         }
 
         private void Start()
         {
+            CacheDesktopPanelPosition();
+            RefreshPanelPositionForMobile();
             RefreshAll();
         }
 
@@ -59,6 +69,7 @@ namespace ITGI.UI
             EventBus.Unsubscribe<WireRemovedEvent>(OnWireChanged);
             EventBus.Unsubscribe<BlueprintLoadedEvent>(OnBlueprintLoaded);
             EventBus.Unsubscribe<ModeChangedEvent>(OnModeChanged);
+            EventBus.Unsubscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
         }
 
         public void ConfigureReferences(
@@ -111,6 +122,8 @@ namespace ITGI.UI
 
         public void RefreshAll()
         {
+            RefreshPanelPositionForMobile();
+
             bool visible = workshopController != null
                 && workshopController.CurrentMode == WorkshopMode.Build
                 && workshopController.IsWiringMode;
@@ -217,5 +230,40 @@ namespace ITGI.UI
         private void OnWireChanged(WireRemovedEvent evt) => RefreshWireList();
         private void OnBlueprintLoaded(BlueprintLoadedEvent evt) => RefreshAll();
         private void OnModeChanged(ModeChangedEvent evt) => RefreshAll();
+        private void OnMobileControlsModeChanged(MobileControlsModeChangedEvent evt) => RefreshPanelPositionForMobile();
+
+        private void CacheDesktopPanelPosition()
+        {
+            if (cachedDesktopPanelPos)
+            {
+                return;
+            }
+
+            RectTransform rt = WiringPanelRect;
+            if (rt != null)
+            {
+                desktopPanelAnchoredPos = rt.anchoredPosition;
+                cachedDesktopPanelPos = true;
+            }
+        }
+
+        public void RefreshPanelPositionForMobile()
+        {
+            RectTransform rt = WiringPanelRect;
+            if (rt == null)
+            {
+                return;
+            }
+
+            CacheDesktopPanelPosition();
+            float targetY = MobileInputBridge.IsMobileControlsActive
+                ? desktopPanelAnchoredPos.y - mobileTopOffsetY
+                : desktopPanelAnchoredPos.y;
+            Vector2 targetPos = new Vector2(desktopPanelAnchoredPos.x, targetY);
+            if ((rt.anchoredPosition - targetPos).sqrMagnitude > 0.001f)
+            {
+                rt.anchoredPosition = targetPos;
+            }
+        }
     }
 }

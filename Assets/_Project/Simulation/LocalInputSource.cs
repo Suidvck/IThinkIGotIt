@@ -68,6 +68,13 @@ namespace ITGI.Simulation
                 return 0f;
             }
 
+            float kbVal = ReadKeyboardAxis(bindingName);
+            float mobileVal = MobileInputBridge.IsMobileControlsActive ? ReadMobileAxis(bindingName) : 0f;
+            return Mathf.Clamp(kbVal + mobileVal, -1f, 1f);
+        }
+
+        private static float ReadKeyboardAxis(string bindingName)
+        {
             Keyboard kb = Keyboard.current;
             if (kb == null)
             {
@@ -103,6 +110,39 @@ namespace ITGI.Simulation
 
                 case InputBindings.Toggle:
                     return kb.gKey.isPressed ? 1f : 0f;
+
+                default:
+                    return 0f;
+            }
+        }
+
+        private static float ReadMobileAxis(string bindingName)
+        {
+            switch (bindingName)
+            {
+                case InputBindings.Throttle:
+                    return MobileInputBridge.ThrottleAxis;
+
+                case InputBindings.Steer:
+                    return MobileInputBridge.SteerAxis;
+
+                case InputBindings.Brake:
+                    return MobileInputBridge.BrakePressed ? 1f : 0f;
+
+                case InputBindings.Action1:
+                    return MobileInputBridge.Action1Axis;
+
+                case InputBindings.Action2:
+                    return MobileInputBridge.Action2Axis;
+
+                case InputBindings.Winch:
+                    return MobileInputBridge.WinchAxis;
+
+                case InputBindings.Horn:
+                    return MobileInputBridge.HornPressed ? 1f : 0f;
+
+                case InputBindings.Lights:
+                    return MobileInputBridge.LightsPressed ? 1f : 0f;
 
                 default:
                     return 0f;

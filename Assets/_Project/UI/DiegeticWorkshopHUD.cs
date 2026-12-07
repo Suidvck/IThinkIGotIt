@@ -26,8 +26,11 @@ namespace ITGI.UI
         [SerializeField] private Text interactPromptText;
         [SerializeField] private GameObject toastRoot;
         [SerializeField] private Text toastText;
+        [SerializeField] private float mobileInteractPromptOffsetY = 92f;
 
         private float toastTimer;
+        private float desktopInteractPromptOffsetY = 26f;
+        private bool cachedDesktopPromptOffset;
 
         public string CurrentPromptText => interactPromptText != null ? interactPromptText.text : string.Empty;
         public bool IsHoldingBadgeVisible => holdingBadgeRoot != null && holdingBadgeRoot.activeSelf;
@@ -37,6 +40,7 @@ namespace ITGI.UI
         private void Awake()
         {
             if (workshopController == null) workshopController = FindFirstObjectByType<WorkshopController>();
+            CacheDesktopPromptOffset();
         }
 
         private void OnEnable()
@@ -49,11 +53,14 @@ namespace ITGI.UI
             EventBus.Subscribe<SeatOccupancyChangedEvent>(OnSeatChanged);
             EventBus.Subscribe<InventoryChangedEvent>(OnInventoryChanged);
             EventBus.Subscribe<WorkshopNotificationEvent>(OnNotification);
+            EventBus.Subscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
         }
 
         private void Start()
         {
+            CacheDesktopPromptOffset();
             RefreshModeAndHolding();
+            RefreshInteractPromptPosition();
             if (interactPromptRoot != null) interactPromptRoot.SetActive(false);
             if (toastRoot != null) toastRoot.SetActive(false);
             if (toastText != null) toastText.text = string.Empty;
@@ -69,6 +76,7 @@ namespace ITGI.UI
             EventBus.Unsubscribe<SeatOccupancyChangedEvent>(OnSeatChanged);
             EventBus.Unsubscribe<InventoryChangedEvent>(OnInventoryChanged);
             EventBus.Unsubscribe<WorkshopNotificationEvent>(OnNotification);
+            EventBus.Unsubscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
         }
 
         private void Update()
@@ -165,6 +173,7 @@ namespace ITGI.UI
 
         private void OnInteractPromptChanged(InteractPromptChangedEvent evt)
         {
+            RefreshInteractPromptPosition();
             bool visible = evt.HasPrompt && !string.IsNullOrEmpty(evt.PromptText);
             if (interactPromptRoot != null)
             {
@@ -175,6 +184,45 @@ namespace ITGI.UI
             {
                 interactPromptText.text = evt.PromptText;
                 interactPromptText.color = evt.IsWarning ? CleanUITheme.TextDanger : CleanUITheme.TextPrimary;
+            }
+        }
+
+        private void OnMobileControlsModeChanged(MobileControlsModeChangedEvent evt)
+        {
+            RefreshInteractPromptPosition();
+        }
+
+        private void CacheDesktopPromptOffset()
+        {
+            if (cachedDesktopPromptOffset)
+            {
+                return;
+            }
+
+            RectTransform rt = InteractPromptRect;
+            if (rt != null)
+            {
+                desktopInteractPromptOffsetY = rt.anchoredPosition.y;
+                cachedDesktopPromptOffset = true;
+            }
+        }
+
+        public void RefreshInteractPromptPosition()
+        {
+            RectTransform rt = InteractPromptRect;
+            if (rt == null)
+            {
+                return;
+            }
+
+            CacheDesktopPromptOffset();
+            float targetY = MobileInputBridge.IsMobileControlsActive
+                ? Mathf.Max(desktopInteractPromptOffsetY, mobileInteractPromptOffsetY)
+                : desktopInteractPromptOffsetY;
+            Vector2 pos = rt.anchoredPosition;
+            if (Mathf.Abs(pos.y - targetY) > 0.01f)
+            {
+                rt.anchoredPosition = new Vector2(pos.x, targetY);
             }
         }
 

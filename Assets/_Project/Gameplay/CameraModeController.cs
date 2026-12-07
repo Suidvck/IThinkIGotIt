@@ -23,6 +23,7 @@ namespace ITGI.Gameplay
         [SerializeField] private float maxTpsDistance = 16.0f;
         [SerializeField] private float tpsHeightOffset = 2.0f;
         [SerializeField] private float orbitSensitivity = 0.16f;
+        [SerializeField] private float touchOrbitSensitivity = 0.25f;
         [SerializeField] private float zoomSpeed = 0.6f;
         [SerializeField] private float minPitch = -20f;
         [SerializeField] private float maxPitch = 65f;
@@ -222,6 +223,11 @@ namespace ITGI.Gameplay
 
         private void UpdateSeatedFirstPersonCamera()
         {
+            if (MobileInputBridge.IsMobileControlsActive)
+            {
+                MobileInputBridge.ConsumeLookDelta();
+            }
+
             Transform eyeAnchor = seatedController != null ? seatedController.DriverEyeAnchor : seatedTarget;
             if (eyeAnchor == null)
             {
@@ -254,6 +260,16 @@ namespace ITGI.Gameplay
                 if (Mathf.Abs(scroll) > 0.01f)
                 {
                     tpsDistance = Mathf.Clamp(tpsDistance - Mathf.Sign(scroll) * zoomSpeed, minTpsDistance, maxTpsDistance);
+                }
+            }
+
+            if (MobileInputBridge.IsMobileControlsActive)
+            {
+                Vector2 touchDelta = MobileInputBridge.ConsumeLookDelta();
+                if (touchDelta.sqrMagnitude > 0.0001f)
+                {
+                    orbitYaw += touchDelta.x * touchOrbitSensitivity;
+                    orbitPitch = Mathf.Clamp(orbitPitch - touchDelta.y * touchOrbitSensitivity, minPitch, maxPitch);
                 }
             }
 

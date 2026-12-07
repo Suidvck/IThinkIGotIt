@@ -26,6 +26,7 @@ namespace ITGI.Gameplay
         [SerializeField] private CameraModeController cameraModeController;
         [SerializeField] private LocalInputSource localInputSource;
         [SerializeField] private PhysicsPartCarrier physicsPartCarrier;
+        [SerializeField] private WorkshopInteractor workshopInteractor;
 
         [Header("M3-M6 Gameplay Systems")]
         [SerializeField] private InventoryManager inventoryManager;
@@ -61,6 +62,17 @@ namespace ITGI.Gameplay
         public bool IsPhysicsCarryMode => buildManager != null && buildManager.IsPhysicsCarryBuildMode;
         public PlayerFPSController PlayerController => playerController;
         public PhysicsPartCarrier PhysicsCarrier => physicsPartCarrier;
+        public WorkshopInteractor Interactor
+        {
+            get
+            {
+                if (workshopInteractor == null)
+                {
+                    workshopInteractor = GetComponent<WorkshopInteractor>() ?? FindFirstObjectByType<WorkshopInteractor>();
+                }
+                return workshopInteractor;
+            }
+        }
         public bool IsCarryingPhysicsPart => physicsPartCarrier != null && physicsPartCarrier.IsCarrying;
         public PartDataSO CarriedPartData => physicsPartCarrier != null ? physicsPartCarrier.CarriedPartData : null;
         public PartDataSO HeldOrCarriedPart => IsPhysicsCarryMode ? CarriedPartData : (IsCarryingPhysicsPart ? CarriedPartData : SelectedPart);
@@ -140,6 +152,7 @@ namespace ITGI.Gameplay
             if (simulationManager == null) simulationManager = GetComponent<SimulationManager>();
             if (localInputSource == null) localInputSource = GetComponent<LocalInputSource>();
             if (physicsPartCarrier == null) physicsPartCarrier = GetComponent<PhysicsPartCarrier>() ?? FindFirstObjectByType<PhysicsPartCarrier>();
+            if (workshopInteractor == null) workshopInteractor = GetComponent<WorkshopInteractor>() ?? FindFirstObjectByType<WorkshopInteractor>();
             if (inventoryManager == null) inventoryManager = GetComponent<InventoryManager>();
             if (shopManager == null) shopManager = GetComponent<ShopManager>();
             if (defectMonitor == null) defectMonitor = GetComponent<DefectMonitor>();
@@ -497,6 +510,11 @@ namespace ITGI.Gameplay
         public void SetModalOpenState(bool modalOpen)
         {
             isModalOpen = modalOpen;
+            if (modalOpen)
+            {
+                MobileInputBridge.ResetAllInputs();
+            }
+
             if (modalOpen && physicsPartCarrier != null && physicsPartCarrier.IsCarrying)
             {
                 physicsPartCarrier.DropCarriedPart(playAudio: false);
@@ -550,6 +568,70 @@ namespace ITGI.Gameplay
         public void CycleWireBinding(int step) { wiringManager?.CycleBinding(step); }
         public void ClearWiringSelection() { wiringManager?.ClearSelection(); }
         public bool RemoveWire(string sourcePartId, string targetPartId, string bindingName) => wiringManager != null && wiringManager.TryRemoveWire(sourcePartId, targetPartId, bindingName);
+
+        public bool TryPlaceSelectedPart() => buildManager != null && buildManager.TryPlaceSelectedPart();
+        public bool TryRemoveAimedPart() => buildManager != null && buildManager.TryRemoveAimedPart();
+
+        public void RotateSelectedPartStep(int direction = 1)
+        {
+            if (buildManager == null || buildManager.SurfaceSnapper == null)
+            {
+                return;
+            }
+
+            if (buildManager.SurfaceSnapper.SnapAngleEnabled)
+            {
+                buildManager.SurfaceSnapper.RotateStep(direction);
+            }
+            else
+            {
+                buildManager.SurfaceSnapper.RotateFine(Mathf.Sign(direction) * 15f);
+            }
+        }
+
+        public bool HandleWiringClickAtCrosshair()
+        {
+            if (wiringManager == null || buildManager == null)
+            {
+                return false;
+            }
+
+            return wiringManager.HandleClickOnPart(buildManager.RaycastBuildPart());
+        }
+
+        public bool HandleWiringCancelOrRemoveAtCrosshair()
+        {
+            if (wiringManager == null || buildManager == null)
+            {
+                return false;
+            }
+
+            return wiringManager.HandleSecondaryActionOnPart(buildManager.RaycastBuildPart());
+        }
+
+        public bool HasWireForBinding(string bindingName)
+        {
+            if (string.IsNullOrEmpty(bindingName) || buildManager == null)
+            {
+                return false;
+            }
+
+            IReadOnlyList<BlueprintWireData> wireList = buildManager.Wires;
+            if (wireList == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < wireList.Count; i++)
+            {
+                if (wireList[i] != null && wireList[i].bindingName == bindingName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public string GetPartDisplayLabel(string instanceId)
         {
@@ -629,6 +711,8 @@ namespace ITGI.Gameplay
 
         private void HandleModeChanged(ModeChangedEvent evt)
         {
+            MobileInputBridge.ResetAllInputs();
+
             if (evt.CurrentMode == WorkshopMode.Simulate)
             {
                 if (sfxSource != null && simulateStartSfx != null)

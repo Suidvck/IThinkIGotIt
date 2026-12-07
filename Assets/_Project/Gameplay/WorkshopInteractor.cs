@@ -83,6 +83,160 @@ namespace ITGI.Gameplay
             return true;
         }
 
+        public bool TryGetMobilePrimaryAction(out string label, out bool isGrabPart)
+        {
+            label = string.Empty;
+            isGrabPart = false;
+
+            if (workshopController == null || workshopController.CurrentMode != WorkshopMode.Build || workshopController.IsAnyModalOpen)
+            {
+                return false;
+            }
+
+            IWorkshopInteractable target = currentInteractable ?? RaycastInteractable();
+            if (target == null || !target.CanInteract(workshopController))
+            {
+                return false;
+            }
+
+            if (target is LoosePhysicsPart || target is ShelfPartPickup)
+            {
+                label = "หยิบ";
+                isGrabPart = true;
+                return true;
+            }
+
+            label = "ใช้งาน";
+            isGrabPart = false;
+            return true;
+        }
+
+        public bool TryTriggerMobilePrimaryAction()
+        {
+            if (workshopController == null || workshopController.CurrentMode != WorkshopMode.Build || workshopController.IsAnyModalOpen)
+            {
+                return false;
+            }
+
+            IWorkshopInteractable target = currentInteractable ?? RaycastInteractable();
+            if (target == null || !target.CanInteract(workshopController))
+            {
+                return false;
+            }
+
+            if (target is LoosePhysicsPart looseTarget)
+            {
+                bool grabbed = workshopController.GrabLoosePart(looseTarget, GrabInputMode.ToggleE, trackLiveMouseButton: false);
+                RefreshPromptAfterAction(target);
+                return grabbed;
+            }
+
+            if (target is ShelfPartPickup shelfTarget)
+            {
+                if (shelfTarget.CurrentShelfPart != null && shelfTarget.CurrentShelfPart.IsRestingOnShelf)
+                {
+                    bool grabbed = workshopController.GrabLoosePart(shelfTarget.CurrentShelfPart, GrabInputMode.ToggleE, trackLiveMouseButton: false);
+                    RefreshPromptAfterAction(target);
+                    return grabbed;
+                }
+
+                shelfTarget.Interact(workshopController);
+                RefreshPromptAfterAction(target);
+                return true;
+            }
+
+            target.Interact(workshopController);
+            RefreshPromptAfterAction(target);
+            return true;
+        }
+
+        public bool TryGetMobileWeldedPartAction(out string label, out bool isStickerPeel)
+        {
+            label = string.Empty;
+            isStickerPeel = false;
+
+            if (workshopController == null ||
+                workshopController.CurrentMode != WorkshopMode.Build ||
+                workshopController.IsAnyModalOpen ||
+                workshopController.IsWiringMode ||
+                workshopController.IsCarryingPhysicsPart ||
+                !workshopController.IsPhysicsCarryMode ||
+                buildManager == null)
+            {
+                return false;
+            }
+
+            if (currentInteractable != null)
+            {
+                return false;
+            }
+
+            ContraptionPart aimedWelded = buildManager.RaycastBuildPart();
+            if (aimedWelded == null)
+            {
+                return false;
+            }
+
+            FakeSpecSticker appliedSticker = FakeSpecSticker.FindAppliedOnPart(aimedWelded);
+            if (appliedSticker != null)
+            {
+                label = "ลอกสติ๊กเกอร์";
+                isStickerPeel = true;
+                return true;
+            }
+
+            label = "ถอดเชื่อม";
+            isStickerPeel = false;
+            return true;
+        }
+
+        public bool TryTriggerMobileWeldedPartAction()
+        {
+            if (workshopController == null ||
+                workshopController.CurrentMode != WorkshopMode.Build ||
+                workshopController.IsAnyModalOpen ||
+                workshopController.IsWiringMode ||
+                workshopController.IsCarryingPhysicsPart ||
+                !workshopController.IsPhysicsCarryMode ||
+                buildManager == null)
+            {
+                return false;
+            }
+
+            ContraptionPart aimedWelded = buildManager.RaycastBuildPart();
+            if (aimedWelded == null)
+            {
+                return false;
+            }
+
+            FakeSpecSticker appliedSticker = FakeSpecSticker.FindAppliedOnPart(aimedWelded);
+            if (appliedSticker != null)
+            {
+                appliedSticker.Peel();
+                return true;
+            }
+
+            return workshopController.PhysicsCarrier != null &&
+                   workshopController.PhysicsCarrier.TryUnweldPart(aimedWelded);
+        }
+
+        private void RefreshPromptAfterAction(IWorkshopInteractable target)
+        {
+            if (workshopController == null)
+            {
+                return;
+            }
+
+            if (workshopController.IsCarryingPhysicsPart && workshopController.PhysicsCarrier != null)
+            {
+                PublishPromptIfChanged(true, workshopController.PhysicsCarrier.GetCarryPromptText(), false);
+            }
+            else if (target != null)
+            {
+                PublishPromptIfChanged(true, target.GetInteractPrompt(workshopController), target.IsWarningPrompt(workshopController));
+            }
+        }
+
         private void UpdateBuildModeInteractable()
         {
             if (workshopController.IsWiringMode)

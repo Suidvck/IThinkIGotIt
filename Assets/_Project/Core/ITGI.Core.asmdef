@@ -1,7 +1,9 @@
 {
     "name": "ITGI.Core",
     "rootNamespace": "ITGI.Core",
-    "references": [],
+    "references": [
+        "Unity.InputSystem"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

@@ -22,6 +22,7 @@ namespace ITGI.Gameplay
 
         [Header("Look")]
         [SerializeField] private float mouseSensitivity = 0.14f;
+        [SerializeField] private float touchLookSensitivity = 0.25f;
         [SerializeField] private float minPitch = -85f;
         [SerializeField] private float maxPitch = 85f;
         [SerializeField] private bool lockCursorOnStart = true;
@@ -30,6 +31,7 @@ namespace ITGI.Gameplay
         private CharacterController characterController;
         private Vector3 velocity;
         private float pitch;
+        private float jumpBufferTimer;
         private bool cursorLockDesired;
         private bool tempCursorUnlock;
         private bool movementAndLookEnabled = true;
@@ -63,6 +65,11 @@ namespace ITGI.Gameplay
             gameObject.layer = GameLayers.Player;
         }
 
+        private void OnEnable()
+        {
+            EventBus.Subscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
+        }
+
         private void Start()
         {
             cursorLockDesired = lockCursorOnStart;
@@ -71,12 +78,23 @@ namespace ITGI.Gameplay
 
         private void OnDisable()
         {
+            EventBus.Unsubscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
 
+        private void OnMobileControlsModeChanged(MobileControlsModeChangedEvent evt)
+        {
+            ApplyCursorState();
+        }
+
         private void Update()
         {
+            if (MobileInputBridge.IsMobileControlsActive && Cursor.lockState == CursorLockMode.Locked)
+            {
+                ApplyCursorState();
+            }
+
             HandleCursorToggle();
             if (!movementAndLookEnabled)
             {
@@ -141,6 +159,13 @@ namespace ITGI.Gameplay
 
         private void ApplyCursorState()
         {
+            if (MobileInputBridge.IsMobileControlsActive)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+
             bool shouldLock = cursorLockDesired && !tempCursorUnlock;
             Cursor.lockState = shouldLock ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !shouldLock;
@@ -148,20 +173,51 @@ namespace ITGI.Gameplay
 
         private void HandleLook()
         {
-            if (lookInputSuppressed || !IsCursorLocked || cameraPivot == null)
+            if (lookInputSuppressed || cameraPivot == null)
             {
                 return;
             }
 
-            Mouse mouse = Mouse.current;
-            if (mouse == null)
+            bool mobileActive = MobileInputBridge.IsMobileControlsActive;
+            if (mobileActive && MobileInputBridge.FreeRotateHeld)
             {
                 return;
             }
 
-            Vector2 delta = mouse.delta.ReadValue();
-            float yawDelta = delta.x * mouseSensitivity;
-            float pitchDelta = delta.y * mouseSensitivity;
+            float yawDelta = 0f;
+            float pitchDelta = 0f;
+            bool hasLookInput = false;
+
+            if (IsCursorLocked)
+            {
+                Mouse mouse = Mouse.current;
+                if (mouse != null)
+                {
+                    Vector2 delta = mouse.delta.ReadValue();
+                    if (delta.sqrMagnitude > 0.0001f)
+                    {
+                        yawDelta += delta.x * mouseSensitivity;
+                        pitchDelta += delta.y * mouseSensitivity;
+                        hasLookInput = true;
+                    }
+                }
+            }
+
+            if (mobileActive)
+            {
+                Vector2 touchDelta = MobileInputBridge.ConsumeLookDelta();
+                if (touchDelta.sqrMagnitude > 0.0001f)
+                {
+                    yawDelta += touchDelta.x * touchLookSensitivity;
+                    pitchDelta += touchDelta.y * touchLookSensitivity;
+                    hasLookInput = true;
+                }
+            }
+
+            if (!hasLookInput)
+            {
+                return;
+            }
 
             transform.Rotate(Vector3.up, yawDelta, Space.World);
             pitch = Mathf.Clamp(pitch - pitchDelta, minPitch, maxPitch);
@@ -191,6 +247,31 @@ namespace ITGI.Gameplay
                 jumpPressed = kb.spaceKey.wasPressedThisFrame;
             }
 
+            if (MobileInputBridge.IsMobileControlsActive)
+            {
+                Vector2 mobileMove = MobileInputBridge.MoveAxis;
+                moveX = Mathf.Clamp(moveX + mobileMove.x, -1f, 1f);
+                moveZ = Mathf.Clamp(moveZ + mobileMove.y, -1f, 1f);
+                if (mobileMove.magnitude > 0.85f)
+                {
+                    sprint = true;
+                }
+
+                if (MobileInputBridge.ConsumeJumpPressed())
+                {
+                    jumpPressed = true;
+                }
+            }
+
+            if (jumpPressed)
+            {
+                jumpBufferTimer = 0.12f;
+            }
+            else if (jumpBufferTimer > 0f)
+            {
+                jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - Time.deltaTime);
+            }
+
             Vector3 moveDir = transform.right * moveX + transform.forward * moveZ;
             if (moveDir.sqrMagnitude > 1f)
             {
@@ -198,7 +279,6 @@ namespace ITGI.Gameplay
             }
 
             float speed = sprint ? sprintSpeed : walkSpeed;
-            characterController.Move(moveDir * (speed * Time.deltaTime));
 
             if (characterController.isGrounded)
             {
@@ -207,14 +287,15 @@ namespace ITGI.Gameplay
                     velocity.y = -2f;
                 }
 
-                if (jumpPressed)
+                if (jumpBufferTimer > 0f)
                 {
                     velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                    jumpBufferTimer = 0f;
                 }
             }
 
             velocity.y += gravity * Time.deltaTime;
-            characterController.Move(velocity * Time.deltaTime);
+            characterController.Move((moveDir * speed + velocity) * Time.deltaTime);
         }
     }
 }

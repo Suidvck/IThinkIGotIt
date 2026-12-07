@@ -383,6 +383,23 @@ namespace ITGI.BuildSystem
             return true;
         }
 
+        public bool HandleSecondaryActionOnPart(ContraptionPart aimedPart)
+        {
+            if (selectedSourcePart != null)
+            {
+                ClearSelection();
+                EventBus.Publish(new WorkshopNotificationEvent("ยกเลิกการเลือกต้นทางสายไฟแล้ว"));
+                return true;
+            }
+
+            if (aimedPart != null)
+            {
+                return TryRemoveAllWiresOnPart(aimedPart.InstanceId);
+            }
+
+            return false;
+        }
+
         private void HandleWiringInput()
         {
             Keyboard kb = Keyboard.current;

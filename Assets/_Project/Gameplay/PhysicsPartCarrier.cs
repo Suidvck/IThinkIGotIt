@@ -915,6 +915,7 @@ namespace ITGI.Gameplay
             }
 
             // 3. Mouse Scroll distance + Hold RMB + Mouse free-rotation (A Dusty Trip style)
+            //    Plus mobile touch FreeRotate + continuous Yaw/Pitch hold buttons without Cursor Lock.
             bool rmbRotating = false;
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
@@ -934,39 +935,49 @@ namespace ITGI.Gameplay
                     }
                 }
             }
-            SetPlayerLookSuppressed(rmbRotating);
 
-            if (kb == null)
+            bool mobileActive = MobileInputBridge.IsMobileControlsActive;
+            bool mobileFreeRotating = mobileActive && MobileInputBridge.FreeRotateHeld;
+            if (mobileFreeRotating)
             {
-                return;
+                Vector2 touchDelta = MobileInputBridge.ConsumeLookDelta();
+                if (touchDelta.sqrMagnitude > 0.0001f)
+                {
+                    RotateCarriedByMouseDelta(touchDelta);
+                }
             }
 
-            bool ctrlHeld = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+            SetPlayerLookSuppressed(rmbRotating || mobileFreeRotating);
 
-            if (kb.backspaceKey.wasPressedThisFrame)
+            if (kb != null)
             {
-                ReturnCarriedPartToStock();
-                return;
+                bool ctrlHeld = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+
+                if (kb.backspaceKey.wasPressedThisFrame)
+                {
+                    ReturnCarriedPartToStock();
+                    return;
+                }
+
+                if (!ctrlHeld && kb.zKey.wasPressedThisFrame)
+                {
+                    TryWeldCarriedPart();
+                    return;
+                }
             }
 
-            if (!ctrlHeld && kb.zKey.wasPressedThisFrame)
-            {
-                TryWeldCarriedPart();
-                return;
-            }
-
-            // Continuous free-form keyboard rotation: R (Y-axis), Q (X-axis), T (Z-axis)
+            // Continuous free-form rotation: R/Mobile Yaw (Y-axis), Q/Mobile Pitch (X-axis), T (Z-axis)
             float step = keyRotateDegPerSec * Time.deltaTime;
-            if (kb.rKey.isPressed)
+            if ((kb != null && kb.rKey.isPressed) || (mobileActive && MobileInputBridge.RotateYawHeld))
             {
                 RotateCarriedFree(Vector3.up, step);
             }
-            if (kb.qKey.isPressed)
+            if ((kb != null && kb.qKey.isPressed) || (mobileActive && MobileInputBridge.RotatePitchHeld))
             {
                 Vector3 axis = carryCamera != null ? carryCamera.transform.right : Vector3.right;
                 RotateCarriedFree(axis, step);
             }
-            if (kb.tKey.isPressed)
+            if (kb != null && kb.tKey.isPressed)
             {
                 Vector3 axis = carryCamera != null ? carryCamera.transform.forward : Vector3.forward;
                 RotateCarriedFree(axis, step);

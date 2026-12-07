@@ -867,4 +867,16 @@ namespace ITGI.Core
             IsMuted = isMuted;
         }
     }
+
+    public readonly struct MobileControlsModeChangedEvent
+    {
+        public readonly MobileControlsDisplayMode DisplayMode;
+        public readonly bool IsMobileControlsActive;
+
+        public MobileControlsModeChangedEvent(MobileControlsDisplayMode displayMode, bool isMobileControlsActive)
+        {
+            DisplayMode = displayMode;
+            IsMobileControlsActive = isMobileControlsActive;
+        }
+    }
 }

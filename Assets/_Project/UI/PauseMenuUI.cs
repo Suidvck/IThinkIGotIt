@@ -28,6 +28,8 @@ namespace ITGI.UI
         [SerializeField] private Text musicVolumeLabel;
         [SerializeField] private Button musicMuteButton;
         [SerializeField] private Text musicMuteButtonLabel;
+        [SerializeField] private Button mobileControlsModeButton;
+        [SerializeField] private Text mobileControlsModeButtonLabel;
         [SerializeField] private string mainMenuSceneName = "MainMenu";
 
         private bool isOpen;
@@ -36,6 +38,8 @@ namespace ITGI.UI
         public Text MusicVolumeLabel => musicVolumeLabel;
         public Button MusicMuteButton => musicMuteButton;
         public Text MusicMuteButtonLabel => musicMuteButtonLabel;
+        public Button MobileControlsModeButton => mobileControlsModeButton;
+        public Text MobileControlsModeButtonLabel => mobileControlsModeButtonLabel;
 
         private void Awake()
         {
@@ -47,12 +51,15 @@ namespace ITGI.UI
         {
             BindButtons();
             EventBus.Subscribe<MusicSettingsChangedEvent>(OnMusicSettingsChanged);
+            EventBus.Subscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
             RefreshMusicControls();
+            RefreshMobileControlsToggle();
         }
 
         private void OnDisable()
         {
             EventBus.Unsubscribe<MusicSettingsChangedEvent>(OnMusicSettingsChanged);
+            EventBus.Unsubscribe<MobileControlsModeChangedEvent>(OnMobileControlsModeChanged);
         }
 
         private void Start()
@@ -60,6 +67,7 @@ namespace ITGI.UI
             if (panelRoot != null) panelRoot.SetActive(false);
             isOpen = false;
             RefreshMusicControls();
+            RefreshMobileControlsToggle();
         }
 
         private void Update()
@@ -117,6 +125,14 @@ namespace ITGI.UI
             RefreshMusicControls();
         }
 
+        public void ConfigureMobileControlsToggle(Button toggleBtn, Text toggleLabel)
+        {
+            mobileControlsModeButton = toggleBtn;
+            mobileControlsModeButtonLabel = toggleLabel;
+            BindButtons();
+            RefreshMobileControlsToggle();
+        }
+
         private void BindButtons()
         {
             if (resumeButton != null)
@@ -168,13 +184,21 @@ namespace ITGI.UI
                 musicMuteButton.onClick.RemoveAllListeners();
                 musicMuteButton.onClick.AddListener(ToggleMusicMute);
             }
+
+            if (mobileControlsModeButton != null)
+            {
+                mobileControlsModeButton.onClick.RemoveAllListeners();
+                mobileControlsModeButton.onClick.AddListener(CycleMobileControlsMode);
+            }
         }
 
         public void OpenPause()
         {
             isOpen = true;
+            MobileInputBridge.ResetAllInputs();
             if (panelRoot != null) panelRoot.SetActive(true);
             RefreshMusicControls();
+            RefreshMobileControlsToggle();
             workshopController?.SetModalOpenState(true);
         }
 
@@ -203,6 +227,26 @@ namespace ITGI.UI
                 manager.ToggleMute();
             }
             RefreshMusicControls();
+        }
+
+        public void CycleMobileControlsMode()
+        {
+            MobileInputBridge.CycleDisplayMode();
+            RefreshMobileControlsToggle();
+        }
+
+        private void OnMobileControlsModeChanged(MobileControlsModeChangedEvent evt)
+        {
+            RefreshMobileControlsToggle();
+        }
+
+        public void RefreshMobileControlsToggle()
+        {
+            if (mobileControlsModeButtonLabel != null)
+            {
+                string modeLabel = MobileInputBridge.GetDisplayModeLabelThai(MobileInputBridge.DisplayMode);
+                mobileControlsModeButtonLabel.text = $"ปุ่มมือถือ: {modeLabel}";
+            }
         }
 
         private void OnMusicVolumeSliderChanged(float value)
