@@ -26,7 +26,7 @@ namespace ITGI.UI
         [SerializeField] private Button exitWiringButton;
         [SerializeField] private List<Button> bindingButtons = new List<Button>();
         [SerializeField] private List<Image> bindingButtonBackgrounds = new List<Image>();
-        [SerializeField] private float mobileTopOffsetY = 84f;
+        [SerializeField] private float mobileTopOffsetY = 116f;
 
         private Vector2 desktopPanelAnchoredPos;
         private bool cachedDesktopPanelPos;

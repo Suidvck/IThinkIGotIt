@@ -1,10 +1,12 @@
 using ITGI.Core;
+using ITGI.Gameplay;
 using ITGI.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -158,7 +160,57 @@ namespace ITGI.Tests.Editor
             Assert.IsTrue(
                 (PlayerSettings.Android.targetArchitectures & AndroidArchitecture.ARM64) != 0,
                 "Android targetArchitectures must include ARM64.");
-            Assert.GreaterOrEqual(PlayerSettings.Android.bundleVersionCode, 2);
+            Assert.GreaterOrEqual(PlayerSettings.Android.bundleVersionCode, 3);
+            Assert.AreEqual("0.2.1", PlayerSettings.bundleVersion);
+            Assert.IsTrue(PlayerSettings.stripEngineCode, "stripEngineCode must be enabled for Android APK optimization.");
+        }
+
+        [Test]
+        public void MobileOptimizationV2_URPAsset_MaterialsInstancing_AndOptimizerHelper_MeetSpec()
+        {
+            RenderPipelineAsset mobileRp = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
+            Assert.IsNotNull(mobileRp, "Mobile_RPAsset.asset must exist.");
+            SerializedObject rpSo = new SerializedObject(mobileRp);
+            Assert.IsFalse(rpSo.FindProperty("m_SupportsHDR").boolValue, "Mobile URP must disable HDR.");
+            Assert.AreEqual(1, rpSo.FindProperty("m_MSAA").intValue, "Mobile URP must disable MSAA (1x).");
+            Assert.AreEqual(0.7f, rpSo.FindProperty("m_RenderScale").floatValue, 0.01f, "Mobile URP renderScale must be 0.7.");
+            Assert.AreEqual(512, rpSo.FindProperty("m_MainLightShadowmapResolution").intValue, "Mobile URP shadowmap must be 512.");
+            Assert.AreEqual(28f, rpSo.FindProperty("m_ShadowDistance").floatValue, 0.1f, "Mobile URP shadowDistance must be 28.");
+            Assert.AreEqual(1, rpSo.FindProperty("m_ShadowCascadeCount").intValue, "Mobile URP shadowCascadeCount must be 1.");
+            Assert.IsFalse(rpSo.FindProperty("m_SoftShadowsSupported").boolValue, "Mobile URP must disable Soft Shadows.");
+            Assert.AreEqual(1, rpSo.FindProperty("m_AdditionalLightsPerObjectLimit").intValue, "Mobile URP maxAdditionalLightsCount must be 1.");
+            Assert.IsTrue(rpSo.FindProperty("m_UseSRPBatcher").boolValue, "Mobile URP must keep SRP Batcher enabled.");
+            Assert.IsTrue(rpSo.FindProperty("m_SupportsDynamicBatching").boolValue, "Mobile URP must enable Dynamic Batching.");
+
+            string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Project" });
+            int checkedMatCount = 0;
+            for (int i = 0; i < matGuids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(matGuids[i]);
+                if (!path.EndsWith(".mat", System.StringComparison.OrdinalIgnoreCase)) continue;
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                Assert.IsNotNull(mat);
+                Assert.IsTrue(mat.enableInstancing, $"Material '{path}' must enable GPU Instancing.");
+                checkedMatCount++;
+            }
+            Assert.GreaterOrEqual(checkedMatCount, 50, "Expected at least 50 .mat files under Assets/_Project.");
+
+            GameObject camObj = new GameObject("TempMobileOptCam");
+            try
+            {
+                Camera cam = camObj.AddComponent<Camera>();
+                cam.farClipPlane = 1000f;
+                cam.allowHDR = true;
+                cam.allowMSAA = true;
+                MobilePerformanceOptimizer.ApplyToCamera(cam);
+                Assert.LessOrEqual(cam.farClipPlane, 260f);
+                Assert.IsFalse(cam.allowHDR);
+                Assert.IsFalse(cam.allowMSAA);
+            }
+            finally
+            {
+                Object.DestroyImmediate(camObj);
+            }
         }
 
         [Test]
@@ -195,11 +247,37 @@ namespace ITGI.Tests.Editor
             Assert.IsFalse(lookImg.canvasRenderer.cullTransparentMesh, "TouchLookPad must disable cullTransparentMesh.");
             Assert.Greater(lookImg.color.a, 0f, "TouchLookPad should keep tiny non-zero alpha so GraphicRaycaster never culls it.");
 
-            // QA Fix 2: VirtualJoystick must have centered pivot (0.5, 0.5)
+            // QA Fix 2 & v2 Sizing: VirtualJoystick must have centered pivot (0.5, 0.5) and enlarged 290x290 size
             RectTransform joyRt = mobileUi.VirtualJoystick.GetComponent<RectTransform>();
             Assert.IsNotNull(joyRt);
             Assert.AreEqual(0.5f, joyRt.pivot.x, 0.001f, "VirtualJoystick pivot.x must be 0.5.");
             Assert.AreEqual(0.5f, joyRt.pivot.y, 0.001f, "VirtualJoystick pivot.y must be 0.5.");
+            Assert.AreEqual(290f, joyRt.sizeDelta.x, 0.5f, "v2 VirtualJoystick width must be 290.");
+            Assert.AreEqual(290f, joyRt.sizeDelta.y, 0.5f, "v2 VirtualJoystick height must be 290.");
+
+            // v2 Ergonomic sizing & Nested Canvas isolation checks
+            Canvas nestedCanvas = mobileUi.ControlsRoot.GetComponent<Canvas>();
+            GraphicRaycaster nestedRaycaster = mobileUi.ControlsRoot.GetComponent<GraphicRaycaster>();
+            Assert.IsNotNull(nestedCanvas, "v2 Optimization: MobileControlsRoot must have a nested Canvas.");
+            Assert.IsNotNull(nestedRaycaster, "v2 Optimization: MobileControlsRoot must have its own GraphicRaycaster.");
+            Assert.IsFalse(nestedCanvas.overrideSorting, "Nested Canvas must keep overrideSorting=false so modals stay on top.");
+
+            RectTransform topBarRt = mobileUi.TopUtilityBar.GetComponent<RectTransform>();
+            Assert.AreEqual(84f, topBarRt.sizeDelta.y, 0.5f, "v2 TopUtilityBar height must be 84px.");
+            RectTransform primaryRt = mobileUi.BuildPrimaryActionButton.GetComponent<RectTransform>();
+            Assert.AreEqual(196f, primaryRt.sizeDelta.x, 0.5f, "v2 Primary action button must be 196x196.");
+            RectTransform steerLeftRt = mobileUi.SteerLeftHold.GetComponent<RectTransform>();
+            Assert.AreEqual(200f, steerLeftRt.sizeDelta.x, 0.5f, "v2 SteerLeft button must be 200x172.");
+            Assert.AreEqual(172f, steerLeftRt.sizeDelta.y, 0.5f);
+            RectTransform gasRt = mobileUi.GasHold.GetComponent<RectTransform>();
+            Assert.AreEqual(184f, gasRt.sizeDelta.x, 0.5f, "v2 Gas pedal must be 184x214.");
+            Assert.AreEqual(214f, gasRt.sizeDelta.y, 0.5f);
+
+            PlayerFPSController fpsPlayer = Object.FindFirstObjectByType<PlayerFPSController>(FindObjectsInactive.Include);
+            Assert.IsNotNull(fpsPlayer);
+            Assert.AreEqual(3.6f, fpsPlayer.MobileWalkSpeed, 0.05f, "v2 mobileWalkSpeed must be 3.6 m/s.");
+            Assert.AreEqual(6f, fpsPlayer.WalkSpeed, 0.05f, "PC walkSpeed must remain 6 m/s.");
+            Assert.AreEqual(10f, fpsPlayer.SprintSpeed, 0.05f, "PC sprintSpeed must remain 10 m/s.");
 
             // QA Fix 3: All MobileHoldButton controls must NOT be pure white initially (CleanRoundedSurface preserves tinted normalColor)
             MobileHoldButton[] holdButtons = mobileUi.ControlsRoot.GetComponentsInChildren<MobileHoldButton>(true);

@@ -77,8 +77,8 @@ namespace ITGI.Tests.PlayMode
             Assert.AreEqual(MobileControlContext.BuildEmpty, mobileUi.CurrentContext);
             Assert.AreEqual(CursorLockMode.None, Cursor.lockState, "Cursor must stay unlocked when Mobile controls are active.");
             Assert.IsTrue(Cursor.visible, "Cursor must stay visible when Mobile controls are active.");
-            Assert.GreaterOrEqual(hud.InteractPromptRect.anchoredPosition.y, 90f,
-                "DiegeticWorkshopHUD must elevate InteractPromptPill when Mobile controls are active.");
+            Assert.GreaterOrEqual(hud.InteractPromptRect.anchoredPosition.y, 130f,
+                "DiegeticWorkshopHUD must elevate InteractPromptPill to y=136 when Mobile v2 controls are active.");
 
             // Test Look rotation without Cursor Lock
             float initialYaw = player.transform.eulerAngles.y;
@@ -91,24 +91,28 @@ namespace ITGI.Tests.PlayMode
             Assert.Greater(yawDelta, 5f, "Player yaw must rotate from MobileInputBridge look delta without Cursor Lock.");
             Assert.Greater(pitchDelta, 1f, "Camera pitch must rotate from MobileInputBridge look delta without Cursor Lock.");
 
-            // Test Movement (sprint > 0.85) & Jump without Cursor Lock
+            // Test Movement at comfortable mobileWalkSpeed (3.6 m/s, NO auto-sprint at full tilt) & Jump without Cursor Lock
             // Pause MobileControlsUI pushing untouched joystick zero during direct bridge input test
             mobileUi.enabled = false;
             Vector3 startPos = player.transform.position;
             MobileInputBridge.MoveAxis = new Vector2(0f, 1f);
             float moveStartTime = Time.time;
             int safetyFrames = 0;
-            while (Time.time - moveStartTime < 0.25f && safetyFrames < 200)
+            while (Time.time - moveStartTime < 0.35f && safetyFrames < 5000)
             {
                 safetyFrames++;
                 yield return null;
             }
+            float moveElapsed = Mathf.Max(0.05f, Time.time - moveStartTime);
             MobileInputBridge.MoveAxis = Vector2.zero;
 
             float horizDist = Vector2.Distance(
                 new Vector2(startPos.x, startPos.z),
                 new Vector2(player.transform.position.x, player.transform.position.z));
-            Assert.Greater(horizDist, 0.25f, "Player must walk/sprint forward via MobileInputBridge.MoveAxis.");
+            float measuredSpeed = horizDist / moveElapsed;
+            Assert.Greater(horizDist, 0.25f, "Player must walk forward via MobileInputBridge.MoveAxis.");
+            Assert.Less(measuredSpeed, 5.2f,
+                $"v2 Mobile walk speed must stay comfortable (~3.6 m/s, no 10 m/s auto-sprint), measured={measuredSpeed:F2} m/s.");
 
             // Ensure grounded deterministically (PlayerFPSController moves CharacterController in Update;
             // in -nographics batchmode, framerate can exceed 2000 FPS so cap by simulated time, not a low frame count)
@@ -422,9 +426,8 @@ namespace ITGI.Tests.PlayMode
             Assert.IsFalse(lookImg.canvasRenderer.cullTransparentMesh, "Bug 1 fix: cullTransparentMesh must be false.");
             Assert.IsFalse(lookImg.canvasRenderer.cull, "Bug 1 fix: CanvasRenderer must NOT be culled.");
 
-            Canvas rootCanvas = mobileUi.GetComponentInParent<Canvas>();
-            GraphicRaycaster raycaster = rootCanvas != null ? rootCanvas.GetComponent<GraphicRaycaster>() : null;
-            Assert.IsNotNull(raycaster);
+            GraphicRaycaster raycaster = mobileUi.TouchLookPad.GetComponentInParent<GraphicRaycaster>();
+            Assert.IsNotNull(raycaster, "TouchLookPad must have a parent GraphicRaycaster on MobileControlsRoot nested Canvas.");
 
             EventSystem es = EventSystem.current;
             Assert.IsNotNull(es);
@@ -488,13 +491,13 @@ namespace ITGI.Tests.PlayMode
             Assert.Less(joy.Value.y, -0.4f, "Bug 2 fix: Joystick down must produce negative Y.");
             joy.OnPointerUp(new PointerEventData(es) { pointerId = 23 });
 
-            // Bug 4: WiringHUD_Panel must shift downward below top-right mobile utility bar when active
+            // Bug 4 & v2: WiringHUD_Panel must shift downward 116px below top-right 84px mobile utility bar
             workshop.ToggleWiringMode();
             yield return null;
             Assert.IsTrue(workshop.IsWiringMode);
             float mobileWiringY = wiringHud.WiringPanelRect.anchoredPosition.y;
-            Assert.LessOrEqual(mobileWiringY, desktopWiringY - 75f,
-                $"Bug 4 fix: WiringHUD_Panel must shift below mobile top bar (desktopY={desktopWiringY}, mobileY={mobileWiringY}).");
+            Assert.LessOrEqual(mobileWiringY, desktopWiringY - 110f,
+                $"Bug 4 & v2 fix: WiringHUD_Panel must shift below 84px mobile top bar (desktopY={desktopWiringY}, mobileY={mobileWiringY}).");
             workshop.ToggleWiringMode();
             yield return null;
 

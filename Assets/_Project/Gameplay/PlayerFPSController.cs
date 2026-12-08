@@ -17,6 +17,7 @@ namespace ITGI.Gameplay
         [Header("Movement")]
         [SerializeField] private float walkSpeed = 6f;
         [SerializeField] private float sprintSpeed = 10f;
+        [SerializeField] private float mobileWalkSpeed = 3.6f;
         [SerializeField] private float jumpHeight = 1.5f;
         [SerializeField] private float gravity = -22f;
 
@@ -38,6 +39,9 @@ namespace ITGI.Gameplay
         private bool lookInputSuppressed;
 
         public Transform CameraPivot => cameraPivot;
+        public float WalkSpeed => walkSpeed;
+        public float SprintSpeed => sprintSpeed;
+        public float MobileWalkSpeed => mobileWalkSpeed;
         public bool IsCursorLocked => Cursor.lockState == CursorLockMode.Locked;
         public bool MovementAndLookEnabled
         {
@@ -247,14 +251,18 @@ namespace ITGI.Gameplay
                 jumpPressed = kb.spaceKey.wasPressedThisFrame;
             }
 
-            if (MobileInputBridge.IsMobileControlsActive)
+            bool mobileActive = MobileInputBridge.IsMobileControlsActive;
+            if (mobileActive)
             {
                 Vector2 mobileMove = MobileInputBridge.MoveAxis;
-                moveX = Mathf.Clamp(moveX + mobileMove.x, -1f, 1f);
-                moveZ = Mathf.Clamp(moveZ + mobileMove.y, -1f, 1f);
-                if (mobileMove.magnitude > 0.85f)
+                float mobileMag = mobileMove.magnitude;
+                if (mobileMag > 0.001f)
                 {
-                    sprint = true;
+                    // Smooth analog curve: fine precision at gentle tilt, comfortable 3.6 m/s at full tilt (no auto-sprint)
+                    float curvedMag = mobileMag * Mathf.Lerp(0.55f, 1.0f, mobileMag);
+                    Vector2 curvedMove = (mobileMove / mobileMag) * curvedMag;
+                    moveX = Mathf.Clamp(moveX + curvedMove.x, -1f, 1f);
+                    moveZ = Mathf.Clamp(moveZ + curvedMove.y, -1f, 1f);
                 }
 
                 if (MobileInputBridge.ConsumeJumpPressed())
@@ -278,7 +286,9 @@ namespace ITGI.Gameplay
                 moveDir.Normalize();
             }
 
-            float speed = sprint ? sprintSpeed : walkSpeed;
+            float speed = mobileActive
+                ? mobileWalkSpeed
+                : (sprint ? sprintSpeed : walkSpeed);
 
             if (characterController.isGrounded)
             {

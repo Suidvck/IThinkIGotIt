@@ -26,7 +26,7 @@ namespace ITGI.UI
         [SerializeField] private Text interactPromptText;
         [SerializeField] private GameObject toastRoot;
         [SerializeField] private Text toastText;
-        [SerializeField] private float mobileInteractPromptOffsetY = 92f;
+        [SerializeField] private float mobileInteractPromptOffsetY = 136f;
 
         private float toastTimer;
         private float desktopInteractPromptOffsetY = 26f;

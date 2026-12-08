@@ -112,6 +112,14 @@ namespace ITGI.UI
         private bool wasControlsVisible;
         private bool buttonsBound;
 
+        // Cached UI state to avoid per-frame Canvas dirtying and GC allocations on mobile
+        private int cachedTopBarIsBuild = -1;
+        private int cachedTopBarWiringOn = -1;
+        private int cachedTopBarHasPause = -1;
+        private int cachedTopBarCanUndo = -1;
+        private int cachedTopBarCanRedo = -1;
+        private float cachedWeldAlpha = -1f;
+
         public MobileControlContext CurrentContext => currentContext;
         public bool IsControlsRootVisible => controlsRoot != null && controlsRoot.activeSelf;
         public GameObject ControlsRoot => controlsRoot;
@@ -324,6 +332,13 @@ namespace ITGI.UI
 
         private void OnEnable()
         {
+            cachedTopBarIsBuild = -1;
+            cachedTopBarWiringOn = -1;
+            cachedTopBarHasPause = -1;
+            cachedTopBarCanUndo = -1;
+            cachedTopBarCanRedo = -1;
+            cachedWeldAlpha = -1f;
+
             ResolveSceneReferences();
             CollectHoldButtons();
             BindAllButtons();
@@ -530,47 +545,83 @@ namespace ITGI.UI
             }
 
             bool isBuild = workshopController.CurrentMode == WorkshopMode.Build;
+            int isBuildInt = isBuild ? 1 : 0;
+            bool hasPause = pauseMenu != null;
+            int hasPauseInt = hasPause ? 1 : 0;
 
-            if (pauseButton != null)
+            if (pauseButton != null && cachedTopBarHasPause != hasPauseInt)
             {
-                pauseButton.gameObject.SetActive(pauseMenu != null);
+                cachedTopBarHasPause = hasPauseInt;
+                SetActiveSafe(pauseButton.gameObject, hasPause);
             }
 
-            if (modeToggleSurface != null)
+            if (cachedTopBarIsBuild != isBuildInt)
             {
-                modeToggleSurface.SetStyle(isBuild ? CleanSurfaceKind.ButtonPrimary : CleanSurfaceKind.ButtonSecondary);
-            }
+                cachedTopBarIsBuild = isBuildInt;
 
-            if (modeToggleLabel != null)
-            {
-                modeToggleLabel.text = isBuild ? "ขับทดสอบ" : "ประกอบรถ";
-                modeToggleLabel.color = isBuild ? CleanUITheme.TextOnAmber : CleanUITheme.TextPrimary;
-            }
-
-            if (wiringToggleButton != null)
-            {
-                wiringToggleButton.gameObject.SetActive(isBuild);
-                bool wiringOn = workshopController.IsWiringMode;
-                if (wiringToggleSurface != null)
+                if (modeToggleSurface != null)
                 {
-                    wiringToggleSurface.SetStyle(wiringOn ? CleanSurfaceKind.ButtonPrimary : CleanSurfaceKind.ButtonSecondary);
+                    modeToggleSurface.SetStyle(isBuild ? CleanSurfaceKind.ButtonPrimary : CleanSurfaceKind.ButtonSecondary);
                 }
 
-                Color fg = wiringOn ? CleanUITheme.TextOnAmber : CleanUITheme.TextPrimary;
-                if (wiringToggleLabel != null) wiringToggleLabel.color = fg;
-                if (wiringToggleIcon != null) wiringToggleIcon.color = fg;
+                if (modeToggleLabel != null)
+                {
+                    SetTextIfChanged(modeToggleLabel, isBuild ? "ขับทดสอบ" : "ประกอบรถ");
+                    SetColorIfChanged(modeToggleLabel, isBuild ? CleanUITheme.TextOnAmber : CleanUITheme.TextPrimary);
+                }
+
+                if (wiringToggleButton != null)
+                {
+                    SetActiveSafe(wiringToggleButton.gameObject, isBuild);
+                }
+
+                if (undoButton != null)
+                {
+                    SetActiveSafe(undoButton.gameObject, isBuild);
+                }
+
+                if (redoButton != null)
+                {
+                    SetActiveSafe(redoButton.gameObject, isBuild);
+                }
             }
 
-            if (undoButton != null)
+            if (wiringToggleButton != null && isBuild)
             {
-                undoButton.gameObject.SetActive(isBuild);
-                undoButton.interactable = workshopController.CanUndo;
+                bool wiringOn = workshopController.IsWiringMode;
+                int wiringOnInt = wiringOn ? 1 : 0;
+                if (cachedTopBarWiringOn != wiringOnInt)
+                {
+                    cachedTopBarWiringOn = wiringOnInt;
+                    if (wiringToggleSurface != null)
+                    {
+                        wiringToggleSurface.SetStyle(wiringOn ? CleanSurfaceKind.ButtonPrimary : CleanSurfaceKind.ButtonSecondary);
+                    }
+
+                    Color fg = wiringOn ? CleanUITheme.TextOnAmber : CleanUITheme.TextPrimary;
+                    SetColorIfChanged(wiringToggleLabel, fg);
+                    SetColorIfChanged(wiringToggleIcon, fg);
+                }
             }
 
-            if (redoButton != null)
+            if (undoButton != null && isBuild)
             {
-                redoButton.gameObject.SetActive(isBuild);
-                redoButton.interactable = workshopController.CanRedo;
+                int canUndoInt = workshopController.CanUndo ? 1 : 0;
+                if (cachedTopBarCanUndo != canUndoInt)
+                {
+                    cachedTopBarCanUndo = canUndoInt;
+                    undoButton.interactable = canUndoInt == 1;
+                }
+            }
+
+            if (redoButton != null && isBuild)
+            {
+                int canRedoInt = workshopController.CanRedo ? 1 : 0;
+                if (cachedTopBarCanRedo != canRedoInt)
+                {
+                    cachedTopBarCanRedo = canRedoInt;
+                    redoButton.interactable = canRedoInt == 1;
+                }
             }
         }
 
@@ -609,19 +660,19 @@ namespace ITGI.UI
             {
                 if (hasInteractAction)
                 {
-                    buildPrimaryActionButton.gameObject.SetActive(true);
-                    buildPrimaryActionButton.interactable = true;
-                    if (buildPrimaryActionLabel != null) buildPrimaryActionLabel.text = primaryText;
+                    SetActiveSafe(buildPrimaryActionButton.gameObject, true);
+                    if (!buildPrimaryActionButton.interactable) buildPrimaryActionButton.interactable = true;
+                    SetTextIfChanged(buildPrimaryActionLabel, primaryText);
                 }
                 else if (hasClassicSelected)
                 {
-                    buildPrimaryActionButton.gameObject.SetActive(true);
-                    buildPrimaryActionButton.interactable = true;
-                    if (buildPrimaryActionLabel != null) buildPrimaryActionLabel.text = "วาง";
+                    SetActiveSafe(buildPrimaryActionButton.gameObject, true);
+                    if (!buildPrimaryActionButton.interactable) buildPrimaryActionButton.interactable = true;
+                    SetTextIfChanged(buildPrimaryActionLabel, "วาง");
                 }
                 else
                 {
-                    buildPrimaryActionButton.gameObject.SetActive(false);
+                    SetActiveSafe(buildPrimaryActionButton.gameObject, false);
                 }
             }
 
@@ -631,23 +682,23 @@ namespace ITGI.UI
             {
                 if (hasWeldedAction)
                 {
-                    buildSecondaryActionButton.gameObject.SetActive(true);
-                    if (buildSecondaryActionLabel != null) buildSecondaryActionLabel.text = weldedLabel;
+                    SetActiveSafe(buildSecondaryActionButton.gameObject, true);
+                    SetTextIfChanged(buildSecondaryActionLabel, weldedLabel);
                 }
                 else if (hasClassicSelected)
                 {
-                    buildSecondaryActionButton.gameObject.SetActive(true);
-                    if (buildSecondaryActionLabel != null) buildSecondaryActionLabel.text = "ลบ";
+                    SetActiveSafe(buildSecondaryActionButton.gameObject, true);
+                    SetTextIfChanged(buildSecondaryActionLabel, "ลบ");
                 }
                 else
                 {
-                    buildSecondaryActionButton.gameObject.SetActive(false);
+                    SetActiveSafe(buildSecondaryActionButton.gameObject, false);
                 }
             }
 
             if (classicRotateButton != null)
             {
-                classicRotateButton.gameObject.SetActive(hasClassicSelected);
+                SetActiveSafe(classicRotateButton.gameObject, hasClassicSelected);
             }
         }
 
@@ -662,34 +713,25 @@ namespace ITGI.UI
             bool isSticker = carrier.IsCarryingSticker;
             bool canWeld = carrier.CanWeldNow;
 
-            if (weldButtonLabel != null)
-            {
-                weldButtonLabel.text = isSticker ? "แปะสติ๊กเกอร์" : "เชื่อมติด";
-            }
+            SetTextIfChanged(weldButtonLabel, isSticker ? "แปะสติ๊กเกอร์" : "เชื่อมติด");
 
             if (weldButtonCanvasGroup != null)
             {
-                weldButtonCanvasGroup.alpha = canWeld ? 1f : 0.48f;
+                float targetAlpha = canWeld ? 1f : 0.48f;
+                if (Mathf.Abs(cachedWeldAlpha - targetAlpha) > 0.001f)
+                {
+                    cachedWeldAlpha = targetAlpha;
+                    weldButtonCanvasGroup.alpha = targetAlpha;
+                }
             }
         }
 
         private void RefreshBuildWiringButtons()
         {
             bool hasSource = !string.IsNullOrEmpty(workshopController.SelectedWireSourceId);
-            if (wireConnectLabel != null)
-            {
-                wireConnectLabel.text = hasSource ? "ต่อสาย" : "เลือกต้นทาง";
-            }
-
-            if (wireCancelLabel != null)
-            {
-                wireCancelLabel.text = hasSource ? "ยกเลิก" : "ถอดสาย";
-            }
-
-            if (wireActiveBindingLabel != null)
-            {
-                wireActiveBindingLabel.text = CleanUITheme.LocalizeBindingName(workshopController.ActiveWireBinding);
-            }
+            SetTextIfChanged(wireConnectLabel, hasSource ? "ต่อสาย" : "เลือกต้นทาง");
+            SetTextIfChanged(wireCancelLabel, hasSource ? "ยกเลิก" : "ถอดสาย");
+            SetTextIfChanged(wireActiveBindingLabel, CleanUITheme.LocalizeBindingName(workshopController.ActiveWireBinding));
         }
 
         private void RefreshSimulateSeatedGadgets()
@@ -698,10 +740,10 @@ namespace ITGI.UI
             bool hasAction2 = workshopController.HasWireForBinding(InputBindings.Action2);
             bool hasWinch = workshopController.HasWireForBinding(InputBindings.Winch);
 
-            if (action1Hold != null) action1Hold.gameObject.SetActive(hasAction1);
-            if (action2Hold != null) action2Hold.gameObject.SetActive(hasAction2);
-            if (winchInHold != null) winchInHold.gameObject.SetActive(hasWinch);
-            if (winchOutHold != null) winchOutHold.gameObject.SetActive(hasWinch);
+            if (action1Hold != null) SetActiveSafe(action1Hold.gameObject, hasAction1);
+            if (action2Hold != null) SetActiveSafe(action2Hold.gameObject, hasAction2);
+            if (winchInHold != null) SetActiveSafe(winchInHold.gameObject, hasWinch);
+            if (winchOutHold != null) SetActiveSafe(winchOutHold.gameObject, hasWinch);
         }
 
         private void PushContinuousInputsToBridge()
@@ -859,6 +901,22 @@ namespace ITGI.UI
             if (go != null && go.activeSelf != active)
             {
                 go.SetActive(active);
+            }
+        }
+
+        private static void SetTextIfChanged(Text label, string value)
+        {
+            if (label != null && !string.Equals(label.text, value, System.StringComparison.Ordinal))
+            {
+                label.text = value;
+            }
+        }
+
+        private static void SetColorIfChanged(Graphic graphic, Color color)
+        {
+            if (graphic != null && graphic.color != color)
+            {
+                graphic.color = color;
             }
         }
 

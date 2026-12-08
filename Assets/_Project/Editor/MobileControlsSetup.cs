@@ -9,6 +9,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -55,9 +56,11 @@ namespace ITGI.Editor
         {
             ImportMobileIconsAsSprites();
             ConfigureMobileProjectSettings();
+            EnableGpuInstancingOnProjectMaterials();
             ApplyMobileControlsAdditiveToAllScenes();
+            OptimizeScenesAdditiveForMobile();
             AssetDatabase.SaveAssets();
-            Debug.Log("[ITGI Mobile] Completed additive mobile controls setup across all HUD scenes.");
+            Debug.Log("[ITGI Mobile] Completed additive mobile controls v2 & mobile optimization across all HUD scenes.");
         }
 
         [MenuItem("ITGI/Mobile/Import 14 Mobile Icons as Sprite (2D and UI)")]
@@ -140,7 +143,7 @@ namespace ITGI.Editor
         {
             PlayerSettings.companyName = "ITGI Studio";
             PlayerSettings.productName = "I THINK I GOT IT.";
-            PlayerSettings.bundleVersion = "0.2.0";
+            PlayerSettings.bundleVersion = "0.2.1";
 
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -151,15 +154,303 @@ namespace ITGI.Editor
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidPackageId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, AndroidPackageId);
 
-            // Android APK release-ready settings: IL2CPP + ARM64 & ARMv7 + debug signing + APK (not AAB)
+            // Android APK v0.2.1 release-ready & optimized settings: IL2CPP + ARM64 & ARMv7 + ASTC + stripEngineCode
             EditorUserBuildSettings.buildAppBundle = false;
+            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
-            PlayerSettings.Android.bundleVersionCode = 2;
+            PlayerSettings.Android.bundleVersionCode = 3;
             PlayerSettings.Android.useCustomKeystore = false;
+            PlayerSettings.stripEngineCode = true;
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"[ITGI Mobile] Configured Landscape-only orientation, IL2CPP (ARM64|ARMv7), v0.2.0 (code 2), & Android Package ID: {AndroidPackageId}");
+            Debug.Log($"[ITGI Mobile] Configured Landscape-only orientation, IL2CPP (ARM64|ARMv7), ASTC, stripEngineCode=true, v0.2.1 (code 3), & Android Package ID: {AndroidPackageId}");
+        }
+
+        [MenuItem("ITGI/Mobile/Optimize Project Materials (Enable GPU Instancing)")]
+        public static void EnableGpuInstancingOnProjectMaterials()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Project" });
+            int total = 0;
+            int enabledBefore = 0;
+            int enabledAfter = 0;
+
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                if (!path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)) continue;
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null) continue;
+
+                total++;
+                if (mat.enableInstancing)
+                {
+                    enabledBefore++;
+                }
+                else
+                {
+                    mat.enableInstancing = true;
+                    EditorUtility.SetDirty(mat);
+                }
+
+                if (mat.enableInstancing)
+                {
+                    enabledAfter++;
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ITGI Mobile Opt] Materials GPU Instancing: {enabledBefore}/{total} -> {enabledAfter}/{total}");
+        }
+
+        [MenuItem("ITGI/Mobile/Optimize Scenes Additive (Static Batching + Shadow Casters)")]
+        public static void OptimizeScenesAdditiveForMobile()
+        {
+            string previousScenePath = SceneManager.GetActiveScene().path;
+
+            for (int i = 0; i < TargetScenePaths.Length; i++)
+            {
+                string scenePath = TargetScenePaths[i];
+                if (!File.Exists(Path.Combine(Directory.GetParent(Application.dataPath)?.FullName ?? ".", scenePath)))
+                {
+                    Debug.LogWarning($"[ITGI Mobile Opt] Scene not found, skipping: {scenePath}");
+                    continue;
+                }
+
+                Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                if (!scene.IsValid()) continue;
+
+                if (scenePath.EndsWith("Vehicle_Sandbox.unity", StringComparison.OrdinalIgnoreCase))
+                {
+                    AssertNoCityRoof2InActiveScene();
+                }
+
+                // 1. Audit Cameras in scene
+                Camera[] cams = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                int activeCamsBefore = 0;
+                int activeCamsAfter = 0;
+                for (int c = 0; c < cams.Length; c++)
+                {
+                    Camera cam = cams[c];
+                    if (cam == null) continue;
+                    bool isActive = cam.gameObject.activeInHierarchy && cam.enabled;
+                    if (isActive) activeCamsBefore++;
+                    // Keep only MainCamera (or camera on Player) active; disable stray non-main cameras without RenderTexture target
+                    if (isActive && !cam.CompareTag("MainCamera") && cam.targetTexture == null &&
+                        cam.GetComponentInParent<PlayerFPSController>() == null)
+                    {
+                        cam.enabled = false;
+                    }
+                    if (cam.gameObject.activeInHierarchy && cam.enabled) activeCamsAfter++;
+                }
+
+                // 2. Optimize MeshRenderers (BatchingStatic + ShadowCastingMode)
+                MeshRenderer[] renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                int totalRenderers = renderers.Length;
+                int shadowsBefore = 0;
+                int shadowsAfter = 0;
+                int staticBatchedBefore = 0;
+                int staticBatchedAfter = 0;
+
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    MeshRenderer mr = renderers[r];
+                    if (mr == null) continue;
+
+                    if (mr.shadowCastingMode != ShadowCastingMode.Off) shadowsBefore++;
+                    StaticEditorFlags curFlags = GameObjectUtility.GetStaticEditorFlags(mr.gameObject);
+                    if ((curFlags & StaticEditorFlags.BatchingStatic) != 0) staticBatchedBefore++;
+
+                    bool isDynamic = IsDynamicOrInteractiveObject(mr.gameObject);
+                    if (!isDynamic)
+                    {
+                        if ((curFlags & StaticEditorFlags.BatchingStatic) == 0)
+                        {
+                            GameObjectUtility.SetStaticEditorFlags(mr.gameObject, curFlags | StaticEditorFlags.BatchingStatic);
+                        }
+
+                        if (ShouldDisableShadowCasting(mr))
+                        {
+                            mr.shadowCastingMode = ShadowCastingMode.Off;
+                        }
+                    }
+
+                    if (mr.shadowCastingMode != ShadowCastingMode.Off) shadowsAfter++;
+                    if ((GameObjectUtility.GetStaticEditorFlags(mr.gameObject) & StaticEditorFlags.BatchingStatic) != 0) staticBatchedAfter++;
+                }
+
+                if (scenePath.EndsWith("Vehicle_Sandbox.unity", StringComparison.OrdinalIgnoreCase))
+                {
+                    AssertNoCityRoof2InActiveScene();
+                }
+
+                EditorSceneManager.MarkSceneDirty(scene);
+                bool saved = EditorSceneManager.SaveScene(scene);
+                Debug.Log(
+                    $"[ITGI Mobile Opt] {Path.GetFileName(scenePath)} (saved={saved}) | " +
+                    $"MeshRenderers={totalRenderers} | ShadowCasters: {shadowsBefore} -> {shadowsAfter} | " +
+                    $"StaticBatched: {staticBatchedBefore} -> {staticBatchedAfter} | ActiveCameras: {activeCamsBefore} -> {activeCamsAfter}");
+            }
+
+            if (!string.IsNullOrEmpty(previousScenePath) &&
+                File.Exists(Path.Combine(Directory.GetParent(Application.dataPath)?.FullName ?? ".", previousScenePath)))
+            {
+                EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
+            }
+        }
+
+        private static bool IsDynamicOrInteractiveObject(GameObject go)
+        {
+            if (go == null) return true;
+
+            // Check self, ancestors, and children for physics/gameplay/animated components
+            if (go.GetComponentInParent<Rigidbody>(true) != null || go.GetComponentInChildren<Rigidbody>(true) != null) return true;
+            if (go.GetComponentInParent<Animator>(true) != null || go.GetComponentInChildren<Animator>(true) != null) return true;
+            if (go.GetComponentInParent<WheelCollider>(true) != null || go.GetComponentInChildren<WheelCollider>(true) != null) return true;
+            if (go.GetComponentInParent<Joint>(true) != null || go.GetComponentInChildren<Joint>(true) != null) return true;
+            if (go.GetComponentInParent<CharacterController>(true) != null) return true;
+            if (go.GetComponentInParent<PlayerFPSController>(true) != null) return true;
+            if (go.GetComponentInParent<ShelfPartPickup>(true) != null || go.GetComponentInChildren<ShelfPartPickup>(true) != null) return true;
+
+            // Inspect MonoBehaviour type names along parent chain for dynamic/interactive scripts
+            MonoBehaviour[] parentBehaviors = go.GetComponentsInParent<MonoBehaviour>(true);
+            for (int i = 0; i < parentBehaviors.Length; i++)
+            {
+                if (parentBehaviors[i] == null) continue;
+                string typeName = parentBehaviors[i].GetType().Name;
+                if (IsDynamicScriptTypeName(typeName))
+                {
+                    return true;
+                }
+            }
+
+            // Also protect named runtime roots (build pad vehicles, shelves, player, cat, printer, computer)
+            Transform cur = go.transform;
+            while (cur != null)
+            {
+                string n = cur.name;
+                if (n.IndexOf("Player", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Contraption", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("StarterCar", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("ShelfPart", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("LoosePart", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Cat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Printer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Computer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Windmill", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Cloud", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Bird", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Beacon", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+                cur = cur.parent;
+            }
+
+            return false;
+        }
+
+        private static bool IsDynamicScriptTypeName(string typeName)
+        {
+            if (string.IsNullOrEmpty(typeName)) return false;
+            return typeName.IndexOf("Contraption", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("LoosePhysics", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("ShelfPart", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Spinner", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Bird", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Cloud", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Drifter", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Cat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Printer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Computer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Sticker", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Vehicle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Traffic", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Gate", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Interact", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Pickup", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("WorkshopController", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("BuildManager", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   typeName.IndexOf("Wiring", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool ShouldDisableShadowCasting(MeshRenderer mr)
+        {
+            if (mr == null || mr.shadowCastingMode == ShadowCastingMode.Off) return false;
+
+            string n = mr.gameObject.name;
+            string parentName = mr.transform.parent != null ? mr.transform.parent.name : string.Empty;
+
+            // Ground / road / markings / decals / sky / horizon / water / fences / small props never need shadow casting
+            if (MatchesShadowOffKeyword(n) || MatchesShadowOffKeyword(parentName))
+            {
+                return true;
+            }
+
+            Bounds b = mr.bounds;
+            Vector3 size = b.size;
+            float maxDim = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+            float horizDist = new Vector2(b.center.x, b.center.z).magnitude;
+
+            // Far from workshop pad (> 45m, outside mobile shadowDistance=28m + driving buffer)
+            if (horizDist > 45f)
+            {
+                return true;
+            }
+
+            // Very flat ground/floor/pad/slab surfaces (height < 0.28m)
+            if (size.y < 0.28f)
+            {
+                return true;
+            }
+
+            // Small props (< 1.6m max dimension)
+            if (maxDim < 1.6f)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool MatchesShadowOffKeyword(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            return name.IndexOf("Ground", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Floor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Road", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Lane", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Stripe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Marking", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Decal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Flower", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Pebble", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Rock", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Curb", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Terrain", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Fence", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Post", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Pole", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Wire", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Cable", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Sky", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Cloud", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Mountain", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Hill", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Water", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("River", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Backdrop", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Distant", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Patch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Trim", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("Pad", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public static void ApplyMobileControlsAdditiveToAllScenes()
@@ -284,7 +575,8 @@ namespace ITGI.Editor
             Sprite sprPause = LoadMobileIcon("Icon_Mobile_Pause.png");
             Sprite sprWire = LoadMobileIcon("Icon_Mobile_Wire.png");
 
-            // Root container fitted to Safe Area
+            // Root container fitted to Safe Area with isolated nested Canvas + GraphicRaycaster
+            // so touch UI rebuilds never dirty the main WorkshopHUD_Canvas.
             GameObject root = new GameObject("MobileControlsRoot");
             root.transform.SetParent(hudCanvas.transform, false);
             RectTransform rootRt = root.AddComponent<RectTransform>();
@@ -292,6 +584,10 @@ namespace ITGI.Editor
             rootRt.anchorMax = Vector2.one;
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
+            Canvas mobileNestedCanvas = root.AddComponent<Canvas>();
+            mobileNestedCanvas.overrideSorting = false;
+            mobileNestedCanvas.pixelPerfect = false;
+            root.AddComponent<GraphicRaycaster>();
             MobileSafeAreaFitter safeArea = root.AddComponent<MobileSafeAreaFitter>();
 
             // Place right before WiringHUD_Panel / PauseMenu_Modal so modals and wiring panel remain above touch pad
@@ -314,21 +610,21 @@ namespace ITGI.Editor
             MobileTouchLookPad touchLookPad = lookPadObj.AddComponent<MobileTouchLookPad>();
             touchLookPad.EnsureRaycastableSurface();
 
-            // 2. Shared Virtual Joystick (bottom-left, centered pivot 0.5/0.5 for full 360-degree input)
+            // 2. Shared Virtual Joystick (v2 Ergonomic sizing: 290x290 base, 118x118 knob, radius 105)
             GameObject joyRoot = new GameObject("Mobile_VirtualJoystick");
             joyRoot.transform.SetParent(root.transform, false);
             RectTransform joyRt = joyRoot.AddComponent<RectTransform>();
             joyRt.anchorMin = new Vector2(0f, 0f);
             joyRt.anchorMax = new Vector2(0f, 0f);
             joyRt.pivot = new Vector2(0.5f, 0.5f);
-            joyRt.sizeDelta = new Vector2(210f, 210f);
-            joyRt.anchoredPosition = new Vector2(149f, 149f);
+            joyRt.sizeDelta = new Vector2(290f, 290f);
+            joyRt.anchoredPosition = new Vector2(195f, 185f);
 
             Image joyBaseImg = joyRoot.AddComponent<Image>();
             if (sprJoyBase != null)
             {
                 joyBaseImg.sprite = sprJoyBase;
-                joyBaseImg.color = new Color(0.95f, 0.97f, 1f, 0.42f);
+                joyBaseImg.color = new Color(0.95f, 0.97f, 1f, 0.45f);
                 joyBaseImg.preserveAspect = true;
             }
             else
@@ -344,13 +640,13 @@ namespace ITGI.Editor
             knobRt.anchorMax = new Vector2(0.5f, 0.5f);
             knobRt.pivot = new Vector2(0.5f, 0.5f);
             knobRt.anchoredPosition = Vector2.zero;
-            knobRt.sizeDelta = new Vector2(84f, 84f);
+            knobRt.sizeDelta = new Vector2(118f, 118f);
 
             Image knobImg = joyKnobObj.AddComponent<Image>();
             if (sprJoyKnob != null)
             {
                 knobImg.sprite = sprJoyKnob;
-                knobImg.color = new Color(0.98f, 0.99f, 1f, 0.88f);
+                knobImg.color = new Color(0.98f, 0.99f, 1f, 0.90f);
                 knobImg.preserveAspect = true;
             }
             else
@@ -361,241 +657,241 @@ namespace ITGI.Editor
             knobImg.raycastTarget = false;
 
             MobileVirtualJoystick virtualJoystick = joyRoot.AddComponent<MobileVirtualJoystick>();
-            virtualJoystick.Configure(joyRt, knobRt, 72f, 0.08f);
+            virtualJoystick.Configure(joyRt, knobRt, 105f, 0.08f);
 
-            // 3. Top-Right Utility Bar
+            // 3. Top-Right Utility Bar (v2 Ergonomic height 84px)
             GameObject topBar = new GameObject("Mobile_TopUtilityBar");
             topBar.transform.SetParent(root.transform, false);
             RectTransform topBarRt = topBar.AddComponent<RectTransform>();
             topBarRt.anchorMin = new Vector2(1f, 1f);
             topBarRt.anchorMax = new Vector2(1f, 1f);
             topBarRt.pivot = new Vector2(1f, 1f);
-            topBarRt.anchoredPosition = new Vector2(-24f, -24f);
-            topBarRt.sizeDelta = new Vector2(540f, 58f);
+            topBarRt.anchoredPosition = new Vector2(-24f, -20f);
+            topBarRt.sizeDelta = new Vector2(780f, 84f);
 
             HorizontalLayoutGroup topLayout = topBar.AddComponent<HorizontalLayoutGroup>();
-            topLayout.spacing = 10f;
+            topLayout.spacing = 12f;
             topLayout.childAlignment = TextAnchor.MiddleRight;
             topLayout.childControlWidth = false;
             topLayout.childControlHeight = false;
             topLayout.childForceExpandWidth = false;
             topLayout.childForceExpandHeight = false;
 
-            Button undoBtn = CreateCompactButton("Mobile_UndoBtn", topBar.transform, new Vector2(58f, 54f), CleanSurfaceKind.ButtonSecondary, null, "↩", fontBold, 20, out _, out _, out _);
-            Button redoBtn = CreateCompactButton("Mobile_RedoBtn", topBar.transform, new Vector2(58f, 54f), CleanSurfaceKind.ButtonSecondary, null, "↪", fontBold, 20, out _, out _, out _);
-            Button wireBtn = CreateCompactButton("Mobile_WiringBtn", topBar.transform, new Vector2(124f, 54f), CleanSurfaceKind.ButtonSecondary, sprWire, "เดินสาย", fontSemiBold, 15, out CleanRoundedSurface wireSurface, out Text wireLbl, out Image wireIcon);
-            Button modeBtn = CreateCompactButton("Mobile_ModeToggleBtn", topBar.transform, new Vector2(144f, 54f), CleanSurfaceKind.ButtonPrimary, null, "ขับทดสอบ", fontBold, 16, out CleanRoundedSurface modeSurface, out Text modeLbl, out _);
-            Button pauseBtn = CreateCompactButton("Mobile_PauseBtn", topBar.transform, new Vector2(58f, 54f), CleanSurfaceKind.ButtonSecondary, sprPause, sprPause != null ? string.Empty : "☰", fontBold, 20, out _, out _, out _);
+            Button undoBtn = CreateCompactButton("Mobile_UndoBtn", topBar.transform, new Vector2(94f, 76f), CleanSurfaceKind.ButtonSecondary, null, "↩", fontBold, 24, out _, out _, out _);
+            Button redoBtn = CreateCompactButton("Mobile_RedoBtn", topBar.transform, new Vector2(94f, 76f), CleanSurfaceKind.ButtonSecondary, null, "↪", fontBold, 24, out _, out _, out _);
+            Button wireBtn = CreateCompactButton("Mobile_WiringBtn", topBar.transform, new Vector2(156f, 76f), CleanSurfaceKind.ButtonSecondary, sprWire, "เดินสาย", fontSemiBold, 21, out CleanRoundedSurface wireSurface, out Text wireLbl, out Image wireIcon);
+            Button modeBtn = CreateCompactButton("Mobile_ModeToggleBtn", topBar.transform, new Vector2(196f, 76f), CleanSurfaceKind.ButtonPrimary, null, "ขับทดสอบ", fontBold, 22, out CleanRoundedSurface modeSurface, out Text modeLbl, out _);
+            Button pauseBtn = CreateCompactButton("Mobile_PauseBtn", topBar.transform, new Vector2(88f, 76f), CleanSurfaceKind.ButtonSecondary, sprPause, sprPause != null ? string.Empty : "☰", fontBold, 24, out _, out _, out _);
 
-            // 4. Group 1: Build Empty (Bottom-Right)
+            // 4. Group 1: Build Empty (Bottom-Right, v2 Ergonomic sizing)
             GameObject buildEmptyGroup = CreateFullAnchorGroup("Mobile_Group_BuildEmpty", root.transform);
             Button buildPrimaryBtn = CreateActionButton(
                 "Mobile_PrimaryActionBtn", buildEmptyGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-110f, 114f), new Vector2(132f, 132f),
-                CleanSurfaceKind.ButtonPrimary, sprGrab, "หยิบ", fontBold, 18,
+                new Vector2(1f, 0f), new Vector2(-138f, 138f), new Vector2(196f, 196f),
+                CleanSurfaceKind.ButtonPrimary, sprGrab, "หยิบ", fontBold, 24,
                 out Text buildPrimaryLbl, out Image buildPrimaryIcon);
 
             Button buildJumpBtn = CreateActionButton(
                 "Mobile_BuildJumpBtn", buildEmptyGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-264f, 96f), new Vector2(108f, 108f),
-                CleanSurfaceKind.ButtonSecondary, sprJump, "กระโดด", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-338f, 118f), new Vector2(156f, 156f),
+                CleanSurfaceKind.ButtonSecondary, sprJump, "กระโดด", fontSemiBold, 22,
                 out _, out _);
 
             Button buildSecondaryBtn = CreateActionButton(
                 "Mobile_SecondaryUnweldBtn", buildEmptyGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-114f, 240f), new Vector2(140f, 68f),
-                CleanSurfaceKind.ButtonDanger, null, "ถอดเชื่อม", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-138f, 304f), new Vector2(164f, 96f),
+                CleanSurfaceKind.ButtonDanger, null, "ถอดเชื่อม", fontSemiBold, 20,
                 out Text buildSecondaryLbl, out _);
 
             Button classicRotateBtn = CreateActionButton(
                 "Mobile_ClassicRotateBtn", buildEmptyGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-264f, 224f), new Vector2(108f, 68f),
-                CleanSurfaceKind.ButtonSecondary, sprRotate, "หมุน", fontSemiBold, 14,
+                new Vector2(1f, 0f), new Vector2(-338f, 268f), new Vector2(164f, 96f),
+                CleanSurfaceKind.ButtonSecondary, sprRotate, "หมุน", fontSemiBold, 20,
                 out _, out _);
             classicRotateBtn.gameObject.SetActive(false);
 
-            // 5. Group 2: Build Carrying (Bottom-Right)
+            // 5. Group 2: Build Carrying (Bottom-Right, v2 Ergonomic sizing)
             GameObject buildCarryGroup = CreateFullAnchorGroup("Mobile_Group_BuildCarrying", root.transform);
             Button weldBtn = CreateActionButton(
                 "Mobile_WeldBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-112f, 116f), new Vector2(136f, 136f),
-                CleanSurfaceKind.ButtonPrimary, sprWeld, "เชื่อมติด", fontBold, 17,
+                new Vector2(1f, 0f), new Vector2(-138f, 138f), new Vector2(196f, 196f),
+                CleanSurfaceKind.ButtonPrimary, sprWeld, "เชื่อมติด", fontBold, 23,
                 out Text weldLbl, out _);
             CanvasGroup weldCg = weldBtn.gameObject.AddComponent<CanvasGroup>();
 
             Button dropBtn = CreateActionButton(
                 "Mobile_DropBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-264f, 144f), new Vector2(114f, 72f),
-                CleanSurfaceKind.ButtonSecondary, null, "วางลง", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-335f, 196f), new Vector2(158f, 96f),
+                CleanSurfaceKind.ButtonSecondary, null, "วางลง", fontSemiBold, 20,
                 out _, out _);
 
             Button returnBtn = CreateActionButton(
                 "Mobile_ReturnBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-264f, 62f), new Vector2(114f, 68f),
-                CleanSurfaceKind.ButtonDanger, null, "เก็บคืน", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-335f, 82f), new Vector2(158f, 96f),
+                CleanSurfaceKind.ButtonDanger, null, "เก็บคืน", fontSemiBold, 20,
                 out _, out _);
 
             MobileHoldButton rotateYawHold = CreateHoldActionButton(
                 "Mobile_RotateYawBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-94f, 246f), new Vector2(104f, 64f),
-                CleanSurfaceKind.ButtonSecondary, sprRotate, "หมุน ↻", fontMedium, 14);
+                new Vector2(1f, 0f), new Vector2(-112f, 310f), new Vector2(144f, 88f),
+                CleanSurfaceKind.ButtonSecondary, sprRotate, "หมุน ↻", fontMedium, 19);
 
             MobileHoldButton rotatePitchHold = CreateHoldActionButton(
                 "Mobile_RotatePitchBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-208f, 246f), new Vector2(104f, 64f),
-                CleanSurfaceKind.ButtonSecondary, sprRotate, "เอียง ⟳", fontMedium, 14);
+                new Vector2(1f, 0f), new Vector2(-272f, 310f), new Vector2(144f, 88f),
+                CleanSurfaceKind.ButtonSecondary, sprRotate, "เอียง ⟳", fontMedium, 19);
 
             MobileHoldButton freeRotateHold = CreateHoldActionButton(
                 "Mobile_FreeRotateBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-322f, 246f), new Vector2(108f, 64f),
-                CleanSurfaceKind.ButtonSubtle, sprRotate, "หมุนอิสระ", fontMedium, 13);
+                new Vector2(1f, 0f), new Vector2(-434f, 310f), new Vector2(148f, 88f),
+                CleanSurfaceKind.ButtonSubtle, sprRotate, "หมุนอิสระ", fontMedium, 18);
 
             Button distCloserBtn = CreateActionButton(
                 "Mobile_DistCloserBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-208f, 320f), new Vector2(104f, 54f),
-                CleanSurfaceKind.ButtonSubtle, null, "ใกล้ -", fontSemiBold, 14,
+                new Vector2(1f, 0f), new Vector2(-272f, 410f), new Vector2(144f, 76f),
+                CleanSurfaceKind.ButtonSubtle, null, "ใกล้ -", fontSemiBold, 20,
                 out _, out _);
 
             Button distFartherBtn = CreateActionButton(
                 "Mobile_DistFartherBtn", buildCarryGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-94f, 320f), new Vector2(104f, 54f),
-                CleanSurfaceKind.ButtonSubtle, null, "ไกล +", fontSemiBold, 14,
+                new Vector2(1f, 0f), new Vector2(-112f, 410f), new Vector2(144f, 76f),
+                CleanSurfaceKind.ButtonSubtle, null, "ไกล +", fontSemiBold, 20,
                 out _, out _);
 
             // 6. Group 3: Build Wiring (Bottom-Right, safely below WiringHUD_Panel)
             GameObject buildWireGroup = CreateFullAnchorGroup("Mobile_Group_BuildWiring", root.transform);
             Button wireConnectBtn = CreateActionButton(
                 "Mobile_WireConnectBtn", buildWireGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-112f, 114f), new Vector2(136f, 136f),
-                CleanSurfaceKind.ButtonPrimary, sprWire, "เลือกต้นทาง", fontBold, 16,
+                new Vector2(1f, 0f), new Vector2(-138f, 138f), new Vector2(196f, 196f),
+                CleanSurfaceKind.ButtonPrimary, sprWire, "เลือกต้นทาง", fontBold, 22,
                 out Text wireConnectLbl, out _);
 
             Button wireCancelBtn = CreateActionButton(
                 "Mobile_WireCancelBtn", buildWireGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-268f, 102f), new Vector2(124f, 80f),
-                CleanSurfaceKind.ButtonDanger, null, "ถอดสาย", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-344f, 104f), new Vector2(168f, 104f),
+                CleanSurfaceKind.ButtonDanger, null, "ถอดสาย", fontSemiBold, 20,
                 out Text wireCancelLbl, out _);
 
             // Signal switcher pill (< | Signal Name | >)
             GameObject signalBar = CreateSurfaceBox(
                 "Mobile_WireSignalBar", buildWireGroup.transform, CleanSurfaceKind.GlassCard,
-                new Vector2(1f, 0f), new Vector2(-190f, 232f), new Vector2(292f, 60f));
+                new Vector2(1f, 0f), new Vector2(-235f, 300f), new Vector2(390f, 84f));
 
             Button wirePrevBtn = CreateActionButton(
                 "Mobile_WirePrevBtn", signalBar.transform,
-                new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(56f, 46f),
-                CleanSurfaceKind.ButtonSecondary, null, "<", fontBold, 20,
+                new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(82f, 72f),
+                CleanSurfaceKind.ButtonSecondary, null, "<", fontBold, 26,
                 out _, out _);
 
             Button wireNextBtn = CreateActionButton(
                 "Mobile_WireNextBtn", signalBar.transform,
-                new Vector2(1f, 0.5f), new Vector2(-36f, 0f), new Vector2(56f, 46f),
-                CleanSurfaceKind.ButtonSecondary, null, ">", fontBold, 20,
+                new Vector2(1f, 0.5f), new Vector2(-48f, 0f), new Vector2(82f, 72f),
+                CleanSurfaceKind.ButtonSecondary, null, ">", fontBold, 26,
                 out _, out _);
 
-            Text wireActiveLbl = CreateCenteredLabel("Mobile_WireBindingLabel", signalBar.transform, "คันเร่ง", fontSemiBold, 16, CleanUITheme.TextAmber);
+            Text wireActiveLbl = CreateCenteredLabel("Mobile_WireBindingLabel", signalBar.transform, "คันเร่ง", fontSemiBold, 22, CleanUITheme.TextAmber);
             RectTransform wireLblRt = wireActiveLbl.rectTransform;
             wireLblRt.anchorMin = new Vector2(0f, 0f);
             wireLblRt.anchorMax = new Vector2(1f, 1f);
-            wireLblRt.offsetMin = new Vector2(68f, 4f);
-            wireLblRt.offsetMax = new Vector2(-68f, -4f);
+            wireLblRt.offsetMin = new Vector2(96f, 4f);
+            wireLblRt.offsetMax = new Vector2(-96f, -4f);
 
-            // 7. Group 4: Simulate Seated (Driving Controls)
+            // 7. Group 4: Simulate Seated (Driving Controls, v2 Ergonomic sizing)
             GameObject simSeatedGroup = CreateFullAnchorGroup("Mobile_Group_SimulateSeated", root.transform);
 
             MobileHoldButton steerLeftHold = CreateHoldActionButton(
                 "Mobile_SteerLeftBtn", simSeatedGroup.transform,
-                new Vector2(0f, 0f), new Vector2(114f, 106f), new Vector2(140f, 120f),
-                CleanSurfaceKind.ButtonSecondary, sprSteerLeft, "ซ้าย", fontBold, 17);
+                new Vector2(0f, 0f), new Vector2(144f, 130f), new Vector2(200f, 172f),
+                CleanSurfaceKind.ButtonSecondary, sprSteerLeft, "ซ้าย", fontBold, 23);
 
             MobileHoldButton steerRightHold = CreateHoldActionButton(
                 "Mobile_SteerRightBtn", simSeatedGroup.transform,
-                new Vector2(0f, 0f), new Vector2(272f, 106f), new Vector2(140f, 120f),
-                CleanSurfaceKind.ButtonSecondary, sprSteerRight, "ขวา", fontBold, 17);
+                new Vector2(0f, 0f), new Vector2(368f, 130f), new Vector2(200f, 172f),
+                CleanSurfaceKind.ButtonSecondary, sprSteerRight, "ขวา", fontBold, 23);
 
             MobileHoldButton gasHold = CreateHoldActionButton(
                 "Mobile_GasBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-104f, 122f), new Vector2(128f, 150f),
-                CleanSurfaceKind.ButtonPrimary, sprGas, "คันเร่ง", fontBold, 17);
+                new Vector2(1f, 0f), new Vector2(-132f, 151f), new Vector2(184f, 214f),
+                CleanSurfaceKind.ButtonPrimary, sprGas, "คันเร่ง", fontBold, 24);
 
             MobileHoldButton reverseHold = CreateHoldActionButton(
                 "Mobile_ReverseBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-240f, 102f), new Vector2(112f, 112f),
-                CleanSurfaceKind.ButtonSecondary, sprReverse, "ถอย", fontSemiBold, 16);
+                new Vector2(1f, 0f), new Vector2(-322f, 122f), new Vector2(156f, 156f),
+                CleanSurfaceKind.ButtonSecondary, sprReverse, "ถอย", fontSemiBold, 22);
 
             MobileHoldButton brakeHold = CreateHoldActionButton(
                 "Mobile_BrakeBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-366f, 102f), new Vector2(112f, 112f),
-                CleanSurfaceKind.ButtonDanger, sprBrake, "เบรก", fontBold, 16);
+                new Vector2(1f, 0f), new Vector2(-498f, 122f), new Vector2(156f, 156f),
+                CleanSurfaceKind.ButtonDanger, sprBrake, "เบรก", fontBold, 22);
 
-            // Right compact utility row above pedals
+            // Right utility row above pedals (144x84)
             Button cameraBtn = CreateActionButton(
                 "Mobile_CameraBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-92f, 248f), new Vector2(104f, 64f),
-                CleanSurfaceKind.ButtonSubtle, sprCamera, "มุมกล้อง", fontMedium, 13,
+                new Vector2(1f, 0f), new Vector2(-112f, 322f), new Vector2(144f, 84f),
+                CleanSurfaceKind.ButtonSubtle, sprCamera, "มุมกล้อง", fontMedium, 19,
                 out _, out _);
 
             Button exitSeatBtn = CreateActionButton(
                 "Mobile_ExitSeatBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-206f, 248f), new Vector2(104f, 64f),
-                CleanSurfaceKind.ButtonSubtle, null, "ลงรถ", fontSemiBold, 14,
+                new Vector2(1f, 0f), new Vector2(-272f, 322f), new Vector2(144f, 84f),
+                CleanSurfaceKind.ButtonSubtle, null, "ลงรถ", fontSemiBold, 20,
                 out _, out _);
 
             Button towSeatedBtn = CreateActionButton(
                 "Mobile_TowSeatedBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-320f, 248f), new Vector2(104f, 64f),
-                CleanSurfaceKind.ButtonSubtle, null, "ลากกลับ", fontSemiBold, 14,
+                new Vector2(1f, 0f), new Vector2(-432f, 322f), new Vector2(144f, 84f),
+                CleanSurfaceKind.ButtonSubtle, null, "ลากกลับ", fontSemiBold, 20,
                 out _, out _);
 
-            // Compact horn / lights / conditional gadgets row
+            // Horn / lights / conditional gadgets rows (136x74)
             MobileHoldButton hornHold = CreateHoldActionButton(
                 "Mobile_HornBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-92f, 322f), new Vector2(104f, 52f),
-                CleanSurfaceKind.ButtonSubtle, null, "แตร", fontMedium, 14);
+                new Vector2(1f, 0f), new Vector2(-108f, 418f), new Vector2(136f, 74f),
+                CleanSurfaceKind.ButtonSubtle, null, "แตร", fontMedium, 20);
 
             MobileHoldButton lightsHold = CreateHoldActionButton(
                 "Mobile_LightsBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-206f, 322f), new Vector2(104f, 52f),
-                CleanSurfaceKind.ButtonSubtle, null, "ไฟ", fontMedium, 14);
+                new Vector2(1f, 0f), new Vector2(-260f, 418f), new Vector2(136f, 74f),
+                CleanSurfaceKind.ButtonSubtle, null, "ไฟหน้า", fontMedium, 19);
 
             MobileHoldButton action1Hold = CreateHoldActionButton(
                 "Mobile_Action1Btn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-320f, 322f), new Vector2(104f, 52f),
-                CleanSurfaceKind.ButtonSecondary, null, "แอคชัน 1", fontMedium, 13);
+                new Vector2(1f, 0f), new Vector2(-412f, 418f), new Vector2(136f, 74f),
+                CleanSurfaceKind.ButtonSecondary, null, "แอคชัน 1", fontMedium, 19);
 
             MobileHoldButton action2Hold = CreateHoldActionButton(
                 "Mobile_Action2Btn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-92f, 384f), new Vector2(104f, 52f),
-                CleanSurfaceKind.ButtonSecondary, null, "แอคชัน 2", fontMedium, 13);
+                new Vector2(1f, 0f), new Vector2(-108f, 508f), new Vector2(136f, 74f),
+                CleanSurfaceKind.ButtonSecondary, null, "แอคชัน 2", fontMedium, 19);
 
             MobileHoldButton winchInHold = CreateHoldActionButton(
                 "Mobile_WinchInBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-206f, 384f), new Vector2(104f, 52f),
-                CleanSurfaceKind.ButtonSecondary, null, "ดึงรอก", fontMedium, 13);
+                new Vector2(1f, 0f), new Vector2(-260f, 508f), new Vector2(136f, 74f),
+                CleanSurfaceKind.ButtonSecondary, null, "ดึงรอก", fontMedium, 19);
 
             MobileHoldButton winchOutHold = CreateHoldActionButton(
                 "Mobile_WinchOutBtn", simSeatedGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-320f, 384f), new Vector2(104f, 52f),
-                CleanSurfaceKind.ButtonSecondary, null, "ปล่อยรอก", fontMedium, 13);
+                new Vector2(1f, 0f), new Vector2(-412f, 508f), new Vector2(136f, 74f),
+                CleanSurfaceKind.ButtonSecondary, null, "ปล่อยรอก", fontMedium, 19);
 
-            // 8. Group 5: Simulate On Foot (Bottom-Right)
+            // 8. Group 5: Simulate On Foot (Bottom-Right, v2 Ergonomic sizing)
             GameObject simFootGroup = CreateFullAnchorGroup("Mobile_Group_SimulateOnFoot", root.transform);
             Button footBoardBtn = CreateActionButton(
                 "Mobile_FootBoardBtn", simFootGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-112f, 114f), new Vector2(136f, 136f),
-                CleanSurfaceKind.ButtonPrimary, sprGrab, "ขึ้นรถ/สวิตช์", fontBold, 15,
+                new Vector2(1f, 0f), new Vector2(-138f, 138f), new Vector2(196f, 196f),
+                CleanSurfaceKind.ButtonPrimary, sprGrab, "ขึ้นรถ/สวิตช์", fontBold, 21,
                 out _, out _);
 
             Button footJumpBtn = CreateActionButton(
                 "Mobile_FootJumpBtn", simFootGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-264f, 96f), new Vector2(108f, 108f),
-                CleanSurfaceKind.ButtonSecondary, sprJump, "กระโดด", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-338f, 118f), new Vector2(156f, 156f),
+                CleanSurfaceKind.ButtonSecondary, sprJump, "กระโดด", fontSemiBold, 22,
                 out _, out _);
 
             Button footTowBtn = CreateActionButton(
                 "Mobile_FootTowBtn", simFootGroup.transform,
-                new Vector2(1f, 0f), new Vector2(-112f, 240f), new Vector2(136f, 68f),
-                CleanSurfaceKind.ButtonSecondary, null, "ลากกลับ", fontSemiBold, 15,
+                new Vector2(1f, 0f), new Vector2(-138f, 304f), new Vector2(164f, 96f),
+                CleanSurfaceKind.ButtonSecondary, null, "ลากกลับ", fontSemiBold, 20,
                 out _, out _);
 
             // Wire references onto MobileControlsUI
@@ -610,6 +906,46 @@ namespace ITGI.Editor
             // Default hidden in edit mode (activated automatically at runtime when MobileInputBridge.IsMobileControlsActive)
             root.SetActive(false);
             EditorUtility.SetDirty(mobileUi);
+
+            // Sync v2 mobile HUD offsets onto already-serialized scene components
+            WiringHUD wiringHud = UnityEngine.Object.FindFirstObjectByType<WiringHUD>(FindObjectsInactive.Include);
+            if (wiringHud != null)
+            {
+                SerializedObject soWiring = new SerializedObject(wiringHud);
+                SerializedProperty offsetProp = soWiring.FindProperty("mobileTopOffsetY");
+                if (offsetProp != null)
+                {
+                    offsetProp.floatValue = 116f;
+                    soWiring.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(wiringHud);
+                }
+            }
+
+            DiegeticWorkshopHUD diegeticHud = UnityEngine.Object.FindFirstObjectByType<DiegeticWorkshopHUD>(FindObjectsInactive.Include);
+            if (diegeticHud != null)
+            {
+                SerializedObject soDiegetic = new SerializedObject(diegeticHud);
+                SerializedProperty promptOffsetProp = soDiegetic.FindProperty("mobileInteractPromptOffsetY");
+                if (promptOffsetProp != null)
+                {
+                    promptOffsetProp.floatValue = 136f;
+                    soDiegetic.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(diegeticHud);
+                }
+            }
+
+            PlayerFPSController fpsPlayer = UnityEngine.Object.FindFirstObjectByType<PlayerFPSController>(FindObjectsInactive.Include);
+            if (fpsPlayer != null)
+            {
+                SerializedObject soPlayer = new SerializedObject(fpsPlayer);
+                SerializedProperty mobileSpeedProp = soPlayer.FindProperty("mobileWalkSpeed");
+                if (mobileSpeedProp != null)
+                {
+                    mobileSpeedProp.floatValue = 3.6f;
+                    soPlayer.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(fpsPlayer);
+                }
+            }
         }
 
         private static void EnsurePauseMenuMobileToggleInActiveScene()
@@ -807,13 +1143,13 @@ namespace ITGI.Editor
 
             if (hasIcon && hasText)
             {
-                iconImg = CreateIconImage("Icon", go.transform, iconSprite, fg, new Vector2(24f, 24f), new Vector2(-34f, 0f));
+                iconImg = CreateIconImage("Icon", go.transform, iconSprite, fg, new Vector2(32f, 32f), new Vector2(-46f, 0f));
                 label = CreateCenteredLabel("Label", go.transform, labelText, font, fontSize, fg);
-                label.rectTransform.anchoredPosition = new Vector2(14f, 0f);
+                label.rectTransform.anchoredPosition = new Vector2(18f, 0f);
             }
             else if (hasIcon)
             {
-                iconImg = CreateIconImage("Icon", go.transform, iconSprite, fg, new Vector2(28f, 28f), Vector2.zero);
+                iconImg = CreateIconImage("Icon", go.transform, iconSprite, fg, new Vector2(38f, 38f), Vector2.zero);
             }
             else
             {
@@ -903,23 +1239,24 @@ namespace ITGI.Editor
         {
             iconImg = null;
             bool hasIcon = iconSprite != null;
-            bool tallEnoughForStack = buttonSize.y >= 88f;
+            bool tallEnoughForStack = buttonSize.y >= 110f;
 
             if (hasIcon && tallEnoughForStack)
             {
-                float iconDim = Mathf.Clamp(buttonSize.y * 0.40f, 30f, 52f);
+                float iconDim = Mathf.Clamp(buttonSize.y * 0.38f, 44f, 76f);
                 iconImg = CreateIconImage("Icon", parent, iconSprite, fg, new Vector2(iconDim, iconDim), new Vector2(0f, buttonSize.y * 0.14f));
                 label = CreateCenteredLabel("Label", parent, labelText, font, fontSize, fg);
                 label.rectTransform.anchorMin = new Vector2(0f, 0f);
                 label.rectTransform.anchorMax = new Vector2(1f, 0.42f);
-                label.rectTransform.offsetMin = new Vector2(6f, 4f);
-                label.rectTransform.offsetMax = new Vector2(-6f, 0f);
+                label.rectTransform.offsetMin = new Vector2(8f, 6f);
+                label.rectTransform.offsetMax = new Vector2(-8f, 0f);
             }
             else if (hasIcon)
             {
-                iconImg = CreateIconImage("Icon", parent, iconSprite, fg, new Vector2(22f, 22f), new Vector2(-buttonSize.x * 0.28f, 0f));
+                float iconDim = Mathf.Clamp(buttonSize.y * 0.36f, 26f, 34f);
+                iconImg = CreateIconImage("Icon", parent, iconSprite, fg, new Vector2(iconDim, iconDim), new Vector2(-buttonSize.x * 0.30f, 0f));
                 label = CreateCenteredLabel("Label", parent, labelText, font, fontSize, fg);
-                label.rectTransform.anchorMin = new Vector2(0.28f, 0f);
+                label.rectTransform.anchorMin = new Vector2(0.30f, 0f);
                 label.rectTransform.anchorMax = new Vector2(1f, 1f);
                 label.rectTransform.offsetMin = new Vector2(4f, 2f);
                 label.rectTransform.offsetMax = new Vector2(-6f, -2f);
