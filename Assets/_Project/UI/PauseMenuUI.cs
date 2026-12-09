@@ -18,6 +18,9 @@ namespace ITGI.UI
     {
         [SerializeField] private WorkshopController workshopController;
         [SerializeField] private WorkshopComputerTerminalUI computerTerminal;
+        [SerializeField] private CustomerJobCallUI customerJobCallUi;
+        [SerializeField] private CatPanelUI catPanelUi;
+        [SerializeField] private ScrollRect pauseScrollRect;
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button starterCarButton;
@@ -40,11 +43,14 @@ namespace ITGI.UI
         public Text MusicMuteButtonLabel => musicMuteButtonLabel;
         public Button MobileControlsModeButton => mobileControlsModeButton;
         public Text MobileControlsModeButtonLabel => mobileControlsModeButtonLabel;
+        public ScrollRect PauseScrollRect => pauseScrollRect;
 
         private void Awake()
         {
             if (workshopController == null) workshopController = FindFirstObjectByType<WorkshopController>();
             if (computerTerminal == null) computerTerminal = FindFirstObjectByType<WorkshopComputerTerminalUI>();
+            if (customerJobCallUi == null) customerJobCallUi = FindFirstObjectByType<CustomerJobCallUI>();
+            if (catPanelUi == null) catPanelUi = FindFirstObjectByType<CatPanelUI>();
         }
 
         private void OnEnable()
@@ -78,8 +84,23 @@ namespace ITGI.UI
                 return;
             }
 
-            // Let Workshop PC Terminal consume Esc first when open/just closed
+            // Let active/just-closed modals consume Esc first so Pause never opens on top
             if (computerTerminal != null && (computerTerminal.IsOpen || computerTerminal.ClosedThisFrame))
+            {
+                return;
+            }
+
+            if (customerJobCallUi != null && (customerJobCallUi.IsModalOpen || customerJobCallUi.ClosedThisFrame))
+            {
+                return;
+            }
+
+            if (catPanelUi != null && (catPanelUi.IsOpen || catPanelUi.ClosedThisFrame))
+            {
+                return;
+            }
+
+            if (!isOpen && workshopController != null && workshopController.IsAnyModalOpen)
             {
                 return;
             }
@@ -131,6 +152,17 @@ namespace ITGI.UI
             mobileControlsModeButtonLabel = toggleLabel;
             BindButtons();
             RefreshMobileControlsToggle();
+        }
+
+        public void ConfigureScrollView(ScrollRect scroll)
+        {
+            pauseScrollRect = scroll;
+        }
+
+        public void ConfigureModalGuards(CustomerJobCallUI jobCallUi, CatPanelUI catUi)
+        {
+            customerJobCallUi = jobCallUi;
+            catPanelUi = catUi;
         }
 
         private void BindButtons()
@@ -197,6 +229,8 @@ namespace ITGI.UI
             isOpen = true;
             MobileInputBridge.ResetAllInputs();
             if (panelRoot != null) panelRoot.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+            if (pauseScrollRect != null) pauseScrollRect.verticalNormalizedPosition = 1f;
             RefreshMusicControls();
             RefreshMobileControlsToggle();
             workshopController?.SetModalOpenState(true);

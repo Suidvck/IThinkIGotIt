@@ -57,8 +57,15 @@ namespace ITGI.UI
         [SerializeField] private Text[] coverUpLabels = new Text[3];
         [SerializeField] private Button hangupButton;
 
+        [Header("Scroll Views")]
+        [SerializeField] private ScrollRect answerScrollRect;
+        [SerializeField] private ScrollRect coverUpScrollRect;
+        [SerializeField] private ScrollRect resultScrollRect;
+
         private int openedKindIndex = -1;
         private bool isOpen;
+        private float basePhoneIconY = 74f;
+        private bool cachedPhoneIconY;
 
         public bool IsOpen => isOpen;
         public int OpenedKindIndex => openedKindIndex;
@@ -67,6 +74,7 @@ namespace ITGI.UI
         {
             if (callbackManager == null) callbackManager = FindFirstObjectByType<CallbackComplaintManager>();
             if (workshopController == null) workshopController = FindFirstObjectByType<WorkshopController>();
+            CachePhoneIconBaseY();
         }
 
         private void OnEnable()
@@ -176,6 +184,24 @@ namespace ITGI.UI
             resultIcon = resultStatusIcon;
             phoneSprite = normalPhoneSprite;
             phoneMissedSprite = missedPhoneSprite;
+            cachedPhoneIconY = false;
+            CachePhoneIconBaseY();
+        }
+
+        public void ConfigureScrollViews(ScrollRect answerScroll, ScrollRect coverUpScroll, ScrollRect resultScroll)
+        {
+            answerScrollRect = answerScroll;
+            coverUpScrollRect = coverUpScroll;
+            resultScrollRect = resultScroll;
+        }
+
+        private void CachePhoneIconBaseY()
+        {
+            if (!cachedPhoneIconY && phoneIcon != null)
+            {
+                basePhoneIconY = phoneIcon.rectTransform.anchoredPosition.y;
+                cachedPhoneIconY = true;
+            }
         }
 
         // ------------------------------------------------------------------ events
@@ -327,16 +353,30 @@ namespace ITGI.UI
         private void AnimatePhoneIcon()
         {
             if (phoneIcon == null) return;
+            CachePhoneIconBaseY();
             float bob = Mathf.Sin(Time.unscaledTime * 9f) * 4f;
-            phoneIcon.rectTransform.anchoredPosition = new Vector2(phoneIcon.rectTransform.anchoredPosition.x, 74f + bob);
+            phoneIcon.rectTransform.anchoredPosition = new Vector2(phoneIcon.rectTransform.anchoredPosition.x, basePhoneIconY + bob);
         }
 
         private void ShowPhase(bool ring, bool answer, bool result, bool coverUp = false)
         {
+            bool changed =
+                (answerRoot != null && answerRoot.activeSelf != answer && answer) ||
+                (coverUpRoot != null && coverUpRoot.activeSelf != coverUp && coverUp) ||
+                (resultRoot != null && resultRoot.activeSelf != result && result);
+
             if (ringRoot != null && ringRoot.activeSelf != ring) ringRoot.SetActive(ring);
             if (answerRoot != null && answerRoot.activeSelf != answer) answerRoot.SetActive(answer);
             if (resultRoot != null && resultRoot.activeSelf != result) resultRoot.SetActive(result);
             if (coverUpRoot != null && coverUpRoot.activeSelf != coverUp) coverUpRoot.SetActive(coverUp);
+
+            if (changed)
+            {
+                Canvas.ForceUpdateCanvases();
+                if (answer && answerScrollRect != null) answerScrollRect.verticalNormalizedPosition = 1f;
+                if (coverUp && coverUpScrollRect != null) coverUpScrollRect.verticalNormalizedPosition = 1f;
+                if (result && resultScrollRect != null) resultScrollRect.verticalNormalizedPosition = 1f;
+            }
         }
 
         // ------------------------------------------------------------------ buttons
@@ -363,7 +403,7 @@ namespace ITGI.UI
                 CallbackCoverUpOption option = (CallbackCoverUpOption)i;
                 if (coverUpLabels[i] != null)
                 {
-                    coverUpLabels[i].text = $"{CallbackCoverUps.GetLabel(option)}\n<size=12>{CallbackCoverUps.GetDetail(option, evt.FineAmount)}</size>";
+                    coverUpLabels[i].text = $"{CallbackCoverUps.GetLabel(option)}\n<size=20>{CallbackCoverUps.GetDetail(option, evt.FineAmount)}</size>";
                 }
             }
         }

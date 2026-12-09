@@ -24,9 +24,11 @@ namespace ITGI.UI
         [SerializeField] private Text refuseFleeLabel;
         [SerializeField] private Button hireGangButton;
         [SerializeField] private Text hireGangLabel;
+        [SerializeField] private ScrollRect contentScrollRect;
 
         private bool isOpen;
         public bool IsOpen => isOpen;
+        public ScrollRect ContentScrollRect => contentScrollRect;
 
         private void Awake()
         {
@@ -74,6 +76,11 @@ namespace ITGI.UI
             refuseFleeLabel = fleeTxt;
             hireGangButton = gangBtn;
             hireGangLabel = gangTxt;
+        }
+
+        public void ConfigureScrollView(ScrollRect scroll)
+        {
+            contentScrollRect = scroll;
         }
 
         private void BindButtons()
@@ -129,6 +136,9 @@ namespace ITGI.UI
                 string sign = net >= 0 ? "+" : "-";
                 hireGangLabel.text = $"จ้างแก๊งทวงเงิน ({sign}฿{Mathf.Abs(net)} สุทธิ)\nบังคับจ่าย 50%  •  ความเสี่ยง +2  •  ชื่อเสียง -18";
             }
+
+            Canvas.ForceUpdateCanvases();
+            if (contentScrollRect != null) contentScrollRect.verticalNormalizedPosition = 1f;
         }
 
         private void Choose(DisputeChoice choice)

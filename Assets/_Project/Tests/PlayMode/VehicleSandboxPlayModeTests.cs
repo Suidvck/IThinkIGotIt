@@ -3,6 +3,7 @@ using ITGI.BuildSystem;
 using ITGI.Core;
 using ITGI.Data;
 using ITGI.Gameplay;
+using ITGI.Gameplay.Contracts;
 using ITGI.Simulation;
 using ITGI.UI;
 using NUnit.Framework;
@@ -283,18 +284,48 @@ namespace ITGI.Tests.PlayMode
             Assert.AreEqual(moneyBefore - hwPrice, workshop.CurrentMoney);
             Assert.AreEqual(wheelStockBefore + 1, workshop.GetAvailablePartCount("small_wheel"));
 
-            // 7. Switch PC to Client Jobs tab & accept a Thai Client Contract
+            // 7. Verify ClientJobs tab was removed & redirected to OrderHardware, then accept job via incoming Customer Phone Call!
+            Assert.IsNull(GameObject.Find("Tab_ClientJobs"), "Tab_ClientJobs must be removed from PC Terminal.");
+            Assert.IsNull(GameObject.Find("ClientJobsList"), "ClientJobsList must be removed from PC Terminal.");
             computerTerminal.SelectTab(WorkshopComputerTerminalUI.TerminalTab.ClientJobs);
-            Assert.AreEqual(WorkshopComputerTerminalUI.TerminalTab.ClientJobs, computerTerminal.ActiveTab);
-            ContractSO job = workshop.ContractCatalog.GetById("contract_01_dock_run");
-            Assert.IsNotNull(job);
-            Assert.IsTrue(workshop.AcceptContract(job));
-            Assert.AreEqual("contract_01_dock_run", workshop.ActiveContract.ContractId);
+            Assert.AreEqual(WorkshopComputerTerminalUI.TerminalTab.OrderHardware, computerTerminal.ActiveTab,
+                "Legacy SelectTab(ClientJobs) must redirect to OrderHardware.");
 
-            // 8. Close PC Terminal -> restores control
+            // 8. Close PC Terminal -> customer calls in -> Decline -> Second call (different job) -> Accept!
             computerTerminal.CloseTerminal();
             yield return null;
             Assert.IsFalse(computerTerminal.IsOpen);
+
+            CustomerJobCallManager jobCallMgr = Object.FindFirstObjectByType<CustomerJobCallManager>();
+            CustomerJobCallUI jobCallUi = Object.FindFirstObjectByType<CustomerJobCallUI>();
+            Assert.IsNotNull(jobCallMgr, "CustomerJobCallManager must exist on WorkshopSystems.");
+            Assert.IsNotNull(jobCallUi, "CustomerJobCallUI must exist on WorkshopHUD_Canvas.");
+
+            Assert.IsTrue(jobCallMgr.TriggerIncomingCallNow(), "First customer job call must trigger cleanly.");
+            yield return null;
+            Assert.IsTrue(jobCallUi.IsRingBannerVisible, "Ring banner must appear on incoming job call.");
+            string firstOfferedId = jobCallMgr.CurrentOffer.ContractId;
+
+            Assert.IsTrue(jobCallMgr.AnswerRing(), "Answering ring must open offer modal.");
+            yield return null;
+            Assert.IsTrue(jobCallUi.IsModalOpen, "Job Offer Modal must open after answering.");
+            jobCallMgr.DeclineCall();
+            yield return null;
+            Assert.IsFalse(jobCallUi.IsModalOpen);
+            Assert.IsNull(workshop.ActiveContract);
+
+            ContractSO preferredJob = workshop.ContractCatalog.GetById("contract_01_dock_run");
+            Assert.IsNotNull(preferredJob);
+            Assert.IsTrue(jobCallMgr.TriggerIncomingCallNow(), "Second customer call must trigger after decline.");
+            yield return null;
+            Assert.AreNotEqual(firstOfferedId, jobCallMgr.CurrentOffer.ContractId,
+                "Smart job selection must not immediately repeat the previously offered contract.");
+            Assert.IsTrue(jobCallMgr.AnswerRing());
+            yield return null;
+            Assert.IsTrue(jobCallMgr.AcceptOfferedJob(), "Accepting job call offer must start contract.");
+            yield return null;
+            Assert.IsNotNull(workshop.ActiveContract, "ActiveContract must be set after accepting phone offer.");
+            Assert.IsFalse(jobCallUi.IsModalOpen);
 
             // 9. Pause Menu -> Spawn Starter Car -> Enter โหมดขับทดสอบ -> Auto-board & Drive!
             pauseMenu.OpenPause();

@@ -2,6 +2,7 @@ using ITGI.Core;
 using ITGI.Gameplay;
 using ITGI.Gameplay.Cat;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace ITGI.UI
@@ -42,10 +43,14 @@ namespace ITGI.UI
         [SerializeField] private Button ridesToggleButton;
         [SerializeField] private Text ridesToggleLabel;
         [SerializeField] private Button closeButton;
+        [SerializeField] private ScrollRect shopScrollRect;
 
         private bool isOpen;
+        private int lastClosedFrame = -1;
 
         public bool IsOpen => isOpen;
+        public bool ClosedThisFrame => lastClosedFrame == Time.frameCount;
+        public ScrollRect ShopScrollRect => shopScrollRect;
 
         private void Awake()
         {
@@ -81,6 +86,20 @@ namespace ITGI.UI
         {
             if (panelRoot != null) panelRoot.SetActive(false);
             isOpen = false;
+        }
+
+        private void Update()
+        {
+            if (!isOpen)
+            {
+                return;
+            }
+
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            {
+                ClosePanel();
+            }
         }
 
         public void ConfigureReferences(
@@ -129,6 +148,11 @@ namespace ITGI.UI
             closeButton = close;
         }
 
+        public void ConfigureScrollView(ScrollRect scroll)
+        {
+            shopScrollRect = scroll;
+        }
+
         // ------------------------------------------------------------------ open / close
 
         private void OnPanelRequested(CatPanelRequestedEvent evt)
@@ -147,11 +171,14 @@ namespace ITGI.UI
             if (panelRoot != null) panelRoot.SetActive(true);
             workshopController?.SetModalOpenState(true);
             Refresh();
+            Canvas.ForceUpdateCanvases();
+            if (shopScrollRect != null) shopScrollRect.verticalNormalizedPosition = 1f;
         }
 
         public void ClosePanel()
         {
             isOpen = false;
+            lastClosedFrame = Time.frameCount;
             if (panelRoot != null) panelRoot.SetActive(false);
             workshopController?.SetModalOpenState(false);
         }

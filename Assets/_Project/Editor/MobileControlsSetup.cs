@@ -143,7 +143,7 @@ namespace ITGI.Editor
         {
             PlayerSettings.companyName = "ITGI Studio";
             PlayerSettings.productName = "I THINK I GOT IT.";
-            PlayerSettings.bundleVersion = "0.2.1";
+            PlayerSettings.bundleVersion = "0.2.3";
 
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -154,18 +154,18 @@ namespace ITGI.Editor
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidPackageId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, AndroidPackageId);
 
-            // Android APK v0.2.1 release-ready & optimized settings: IL2CPP + ARM64 & ARMv7 + ASTC + stripEngineCode
+            // Android APK v0.2.3 release-ready & optimized settings: IL2CPP + ARM64 & ARMv7 + ASTC + stripEngineCode
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
-            PlayerSettings.Android.bundleVersionCode = 3;
+            PlayerSettings.Android.bundleVersionCode = 5;
             PlayerSettings.Android.useCustomKeystore = false;
             PlayerSettings.stripEngineCode = true;
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"[ITGI Mobile] Configured Landscape-only orientation, IL2CPP (ARM64|ARMv7), ASTC, stripEngineCode=true, v0.2.1 (code 3), & Android Package ID: {AndroidPackageId}");
+            Debug.Log($"[ITGI Mobile] Configured Landscape-only orientation, IL2CPP (ARM64|ARMv7), ASTC, stripEngineCode=true, v0.2.3 (code 5), & Android Package ID: {AndroidPackageId}");
         }
 
         [MenuItem("ITGI/Mobile/Optimize Project Materials (Enable GPU Instancing)")]
@@ -977,7 +977,22 @@ namespace ITGI.Editor
                 return;
             }
 
-            // Expand Pause_Card slightly to cleanly fit the Mobile Controls toggle below Music Controls
+            // Preserve the v0.2.2 large scrollable PauseMenu layout when already applied
+            Transform scrollView = card.Find("Pause_ScrollView");
+            if (scrollView != null)
+            {
+                Transform existingMobileBtn = FindDescendantRecursive(scrollView, "Pause_MobileControlsBtn");
+                if (existingMobileBtn != null)
+                {
+                    Button existingToggleBtn = existingMobileBtn.GetComponent<Button>();
+                    Text existingToggleLbl = existingMobileBtn.GetComponentInChildren<Text>(true);
+                    pauseMenu.ConfigureMobileControlsToggle(existingToggleBtn, existingToggleLbl);
+                    EditorUtility.SetDirty(pauseMenu);
+                    return;
+                }
+            }
+
+            // Expand Pause_Card slightly to cleanly fit the Mobile Controls toggle below Music Controls (legacy fallback)
             RectTransform cardRt = card as RectTransform;
             if (cardRt != null)
             {
@@ -1052,13 +1067,30 @@ namespace ITGI.Editor
             for (int i = 0; i < canvasRoot.childCount; i++)
             {
                 string n = canvasRoot.GetChild(i).name;
-                if (n == "WiringHUD_Panel" || n.EndsWith("_Modal", StringComparison.Ordinal))
+                if (n == "WiringHUD_Panel" ||
+                    n.StartsWith("CustomerJobCall_", StringComparison.Ordinal) ||
+                    n == "RouteEventChoiceCard" ||
+                    n.EndsWith("_Modal", StringComparison.Ordinal) ||
+                    n.EndsWith("_Panel", StringComparison.Ordinal))
                 {
                     return i;
                 }
             }
 
             return canvasRoot.childCount;
+        }
+
+        private static Transform FindDescendantRecursive(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (child.name == targetName) return child;
+                Transform nested = FindDescendantRecursive(child, targetName);
+                if (nested != null) return nested;
+            }
+            return null;
         }
 
         private static Font LoadPromptFont(string path)

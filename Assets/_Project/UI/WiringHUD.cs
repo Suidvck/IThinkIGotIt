@@ -27,11 +27,15 @@ namespace ITGI.UI
         [SerializeField] private List<Button> bindingButtons = new List<Button>();
         [SerializeField] private List<Image> bindingButtonBackgrounds = new List<Image>();
         [SerializeField] private float mobileTopOffsetY = 116f;
+        [SerializeField] private float mobileMaxHeight = 586f;
+        [SerializeField] private ScrollRect wireListScrollRect;
 
         private Vector2 desktopPanelAnchoredPos;
+        private Vector2 desktopPanelSize;
         private bool cachedDesktopPanelPos;
 
         public RectTransform WiringPanelRect => wiringPanelRoot != null ? wiringPanelRoot.transform as RectTransform : null;
+        public ScrollRect WireListScrollRect => wireListScrollRect;
 
         private void Awake()
         {
@@ -92,6 +96,11 @@ namespace ITGI.UI
             exitWiringButton = exitBtn;
             bindingButtons = bindButtons ?? new List<Button>();
             bindingButtonBackgrounds = bindBgImages ?? new List<Image>();
+        }
+
+        public void ConfigureScrollView(ScrollRect scroll)
+        {
+            wireListScrollRect = scroll;
         }
 
         private void BindButtons()
@@ -243,6 +252,7 @@ namespace ITGI.UI
             if (rt != null)
             {
                 desktopPanelAnchoredPos = rt.anchoredPosition;
+                desktopPanelSize = rt.sizeDelta;
                 cachedDesktopPanelPos = true;
             }
         }
@@ -256,13 +266,22 @@ namespace ITGI.UI
             }
 
             CacheDesktopPanelPosition();
-            float targetY = MobileInputBridge.IsMobileControlsActive
+            bool mobile = MobileInputBridge.IsMobileControlsActive;
+            float targetY = mobile
                 ? desktopPanelAnchoredPos.y - mobileTopOffsetY
                 : desktopPanelAnchoredPos.y;
             Vector2 targetPos = new Vector2(desktopPanelAnchoredPos.x, targetY);
             if ((rt.anchoredPosition - targetPos).sqrMagnitude > 0.001f)
             {
                 rt.anchoredPosition = targetPos;
+            }
+
+            Vector2 targetSize = mobile && mobileMaxHeight > 100f
+                ? new Vector2(desktopPanelSize.x, Mathf.Min(desktopPanelSize.y, mobileMaxHeight))
+                : desktopPanelSize;
+            if (desktopPanelSize.sqrMagnitude > 1f && (rt.sizeDelta - targetSize).sqrMagnitude > 0.001f)
+            {
+                rt.sizeDelta = targetSize;
             }
         }
     }

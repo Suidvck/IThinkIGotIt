@@ -27,10 +27,12 @@ namespace ITGI.UI
         [SerializeField] private Text rewardText;
         [SerializeField] private Button restartButton;
         [SerializeField] private Button endlessButton;
+        [SerializeField] private ScrollRect contentScrollRect;
 
         private bool isOpen;
 
         public bool IsOpen => isOpen;
+        public ScrollRect ContentScrollRect => contentScrollRect;
 
         private void Awake()
         {
@@ -81,6 +83,11 @@ namespace ITGI.UI
             rewardText = reward;
             restartButton = restart;
             endlessButton = endless;
+        }
+
+        public void ConfigureScrollView(ScrollRect scroll)
+        {
+            contentScrollRect = scroll;
         }
 
         private void OnCareerEnded(CareerEndedEvent evt)
@@ -137,6 +144,9 @@ namespace ITGI.UI
                 rewardText.text = evt.Reward > 0 ? $"โบนัสปิดรอบ: +฿{evt.Reward}" : "รอบนี้ไม่มีโบนัสปิดรอบ";
                 rewardText.color = evt.Reward > 0 ? CleanUITheme.TextAmber : CleanUITheme.TextMuted;
             }
+
+            Canvas.ForceUpdateCanvases();
+            if (contentScrollRect != null) contentScrollRect.verticalNormalizedPosition = 1f;
         }
 
         private void HandleRestart()

@@ -879,4 +879,66 @@ namespace ITGI.Core
             IsMobileControlsActive = isMobileControlsActive;
         }
     }
+
+    public readonly struct JobCallRingingEvent
+    {
+        public readonly string ContractId;
+        public readonly string ContractTitle;
+        public readonly string ClientName;
+        public readonly int Archetype;
+        public readonly string Description;
+        public readonly string DeliveryZoneName;
+        public readonly int RewardMoney;
+        public readonly int RewardReputation;
+        public readonly int FineAmount;
+        public readonly float RingSeconds;
+
+        public JobCallRingingEvent(
+            string contractId,
+            string contractTitle,
+            string clientName,
+            int archetype,
+            string description,
+            string deliveryZoneName,
+            int rewardMoney,
+            int rewardReputation,
+            int fineAmount,
+            float ringSeconds)
+        {
+            ContractId = contractId ?? string.Empty;
+            ContractTitle = contractTitle ?? string.Empty;
+            ClientName = clientName ?? string.Empty;
+            Archetype = archetype;
+            Description = description ?? string.Empty;
+            DeliveryZoneName = deliveryZoneName ?? string.Empty;
+            RewardMoney = rewardMoney;
+            RewardReputation = rewardReputation;
+            FineAmount = fineAmount;
+            RingSeconds = ringSeconds;
+        }
+    }
+
+    public readonly struct JobCallAnsweredEvent
+    {
+        public readonly string ContractId;
+
+        public JobCallAnsweredEvent(string contractId)
+        {
+            ContractId = contractId ?? string.Empty;
+        }
+    }
+
+    public readonly struct JobCallEndedEvent
+    {
+        public readonly string ContractId;
+        public readonly bool Accepted;
+        public readonly bool Missed;
+
+        public JobCallEndedEvent(string contractId, bool accepted, bool missed)
+        {
+            ContractId = contractId ?? string.Empty;
+            Accepted = accepted;
+            Missed = missed;
+        }
+    }
 }

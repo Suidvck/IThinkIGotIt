@@ -76,6 +76,12 @@ namespace ITGI.UI
         [SerializeField] private GameObject ledgerPanelRoot;
         [SerializeField] private CareerLedgerUI ledgerUi;
 
+        [Header("Scroll Views & Job Cancel")]
+        [SerializeField] private Button abandonJobButton;
+        [SerializeField] private ScrollRect partsScrollRect;
+        [SerializeField] private ScrollRect stickerScrollRect;
+        [SerializeField] private ScrollRect ledgerScrollRect;
+
         private TerminalTab activeTab = TerminalTab.OrderHardware;
         private bool isOpen;
         private bool lastPrinterBusy;
@@ -84,6 +90,10 @@ namespace ITGI.UI
         public bool IsOpen => isOpen;
         public TerminalTab ActiveTab => activeTab;
         public bool ClosedThisFrame => lastClosedFrame == Time.frameCount;
+        public Button AbandonJobButton => abandonJobButton;
+        public ScrollRect PartsScrollRect => partsScrollRect;
+        public ScrollRect StickerScrollRect => stickerScrollRect;
+        public ScrollRect LedgerScrollRect => ledgerScrollRect;
 
         private void Awake()
         {
@@ -223,10 +233,23 @@ namespace ITGI.UI
             stickerPrintButtonLabels = sBtnLabels ?? new List<Text>();
         }
 
+        public void ConfigureScrollAndAbandon(
+            Button abandonBtn,
+            ScrollRect partsScroll,
+            ScrollRect stickerScroll,
+            ScrollRect ledgerScroll)
+        {
+            abandonJobButton = abandonBtn;
+            partsScrollRect = partsScroll;
+            stickerScrollRect = stickerScroll;
+            ledgerScrollRect = ledgerScroll;
+            BindStaticButtons();
+        }
+
         public void OpenTerminal(string initialTab = "shop")
         {
-            if (initialTab == "jobs") activeTab = TerminalTab.ClientJobs;
-            else if (initialTab == "blackmarket") activeTab = TerminalTab.OrderBlackMarket;
+            // ClientJobs tab has been replaced by incoming customer phone calls; redirect "jobs" to OrderHardware.
+            if (initialTab == "blackmarket") activeTab = TerminalTab.OrderBlackMarket;
             else if (initialTab == "stickers") activeTab = TerminalTab.FakeStickers;
             else if (initialTab == "ledger") activeTab = TerminalTab.CareerLedger;
             else activeTab = TerminalTab.OrderHardware;
@@ -235,6 +258,7 @@ namespace ITGI.UI
             if (panelRoot != null) panelRoot.SetActive(true);
             workshopController?.SetModalOpenState(true);
             RefreshTerminal();
+            ResetActiveScrollToTop();
         }
 
         /// <summary>
@@ -257,8 +281,14 @@ namespace ITGI.UI
 
         public void SelectTab(TerminalTab tab)
         {
+            if (tab == TerminalTab.ClientJobs)
+            {
+                tab = TerminalTab.OrderHardware;
+            }
+
             activeTab = tab;
             RefreshTerminal();
+            ResetActiveScrollToTop();
         }
 
         public void CloseTerminal()
@@ -325,6 +355,16 @@ namespace ITGI.UI
                 closeButton.onClick.RemoveAllListeners();
                 closeButton.onClick.AddListener(CloseTerminal);
             }
+
+            if (abandonJobButton != null)
+            {
+                abandonJobButton.onClick.RemoveAllListeners();
+                abandonJobButton.onClick.AddListener(() =>
+                {
+                    workshopController?.AbandonActiveContract();
+                    RefreshTerminal();
+                });
+            }
         }
 
         public void RefreshTerminal()
@@ -332,6 +372,11 @@ namespace ITGI.UI
             if (workshopController == null)
             {
                 return;
+            }
+
+            if (activeTab == TerminalTab.ClientJobs)
+            {
+                activeTab = TerminalTab.OrderHardware;
             }
 
             if (moneyStatusText != null)
@@ -346,22 +391,35 @@ namespace ITGI.UI
                 repStatusText.color = CleanUITheme.TextSecondary;
             }
 
+            ContractSO active = workshopController.ActiveContract;
             if (activeJobBarText != null)
             {
-                ContractSO active = workshopController.ActiveContract;
                 activeJobBarText.text = active != null
                     ? $"งานปัจจุบัน: {active.Title} (รางวัล ฿{active.RewardMoney})  •  {workshopController.GetCompactObjectiveText()}"
-                    : "งานปัจจุบัน: ยังไม่ได้รับงาน — เลือกรับงานลูกค้าได้ในแท็บรับงานลูกค้า";
+                    : "งานปัจจุบัน: ยังไม่มีงาน — รอรับสายลูกค้าที่โทรเข้ามา";
                 activeJobBarText.color = active != null ? CleanUITheme.TextAmber : CleanUITheme.TextSecondary;
             }
 
+            if (abandonJobButton != null)
+            {
+                abandonJobButton.gameObject.SetActive(active != null);
+            }
+
+            if (jobsMainTabButton != null)
+            {
+                jobsMainTabButton.gameObject.SetActive(false);
+            }
+
+            if (jobsListRoot != null)
+            {
+                jobsListRoot.SetActive(false);
+            }
+
             bool isOrderSection = activeTab == TerminalTab.OrderHardware || activeTab == TerminalTab.OrderBlackMarket;
-            bool isJobsSection = activeTab == TerminalTab.ClientJobs;
             bool isStickerSection = activeTab == TerminalTab.FakeStickers;
             bool isLedgerSection = activeTab == TerminalTab.CareerLedger;
 
             StyleTabButton(orderPartsMainTabButton, orderPartsMainTabLabel, isOrderSection, CleanSurfaceKind.ButtonPrimary);
-            StyleTabButton(jobsMainTabButton, jobsMainTabLabel, isJobsSection, CleanSurfaceKind.ButtonPrimary);
             StyleTabButton(stickerMainTabButton, stickerMainTabLabel, isStickerSection, CleanSurfaceKind.ButtonPrimary);
             StyleTabButton(ledgerMainTabButton, ledgerMainTabLabel, isLedgerSection, CleanSurfaceKind.ButtonPrimary);
 
@@ -375,15 +433,30 @@ namespace ITGI.UI
             }
 
             if (partsGridRoot != null) partsGridRoot.SetActive(isOrderSection);
-            if (jobsListRoot != null) jobsListRoot.SetActive(isJobsSection);
             if (stickerPanelRoot != null) stickerPanelRoot.SetActive(isStickerSection);
             if (ledgerPanelRoot != null) ledgerPanelRoot.SetActive(isLedgerSection);
 
             if (activeTab == TerminalTab.OrderHardware) RefreshHardwareParts();
             else if (activeTab == TerminalTab.OrderBlackMarket) RefreshBlackMarketDeals();
-            else if (activeTab == TerminalTab.ClientJobs) RefreshClientJobs();
             else if (activeTab == TerminalTab.FakeStickers) RefreshFakeStickers();
             else if (ledgerUi != null) ledgerUi.Refresh();
+        }
+
+        private void ResetActiveScrollToTop()
+        {
+            Canvas.ForceUpdateCanvases();
+            if (activeTab == TerminalTab.OrderHardware || activeTab == TerminalTab.OrderBlackMarket)
+            {
+                if (partsScrollRect != null) partsScrollRect.verticalNormalizedPosition = 1f;
+            }
+            else if (activeTab == TerminalTab.FakeStickers)
+            {
+                if (stickerScrollRect != null) stickerScrollRect.verticalNormalizedPosition = 1f;
+            }
+            else if (activeTab == TerminalTab.CareerLedger)
+            {
+                if (ledgerScrollRect != null) ledgerScrollRect.verticalNormalizedPosition = 1f;
+            }
         }
 
         private void RefreshFakeStickers()

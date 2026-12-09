@@ -20,9 +20,11 @@ namespace ITGI.UI
         [SerializeField] private Text payoutText;
         [SerializeField] private Text detailsText;
         [SerializeField] private Button continueButton;
+        [SerializeField] private ScrollRect contentScrollRect;
 
         private bool isOpen;
         public bool IsOpen => isOpen;
+        public ScrollRect ContentScrollRect => contentScrollRect;
 
         private void Awake()
         {
@@ -72,6 +74,11 @@ namespace ITGI.UI
             continueButton = continueBtn;
         }
 
+        public void ConfigureScrollView(ScrollRect scroll)
+        {
+            contentScrollRect = scroll;
+        }
+
         private void OnContractEvaluated(ContractEvaluatedEvent evt)
         {
             // Only show ContractResultUI for clean PASS; Fail/PartialPass open DisputeModalUI instead.
@@ -106,6 +113,9 @@ namespace ITGI.UI
                 detailsText.text = evt.Summary;
                 detailsText.color = CleanUITheme.TextPrimary;
             }
+
+            Canvas.ForceUpdateCanvases();
+            if (contentScrollRect != null) contentScrollRect.verticalNormalizedPosition = 1f;
         }
 
         public void CloseResult()

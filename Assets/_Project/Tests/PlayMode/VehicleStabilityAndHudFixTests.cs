@@ -54,19 +54,19 @@ namespace ITGI.Tests.PlayMode
 
             HorizontalLayoutGroup layout = rt.GetComponent<HorizontalLayoutGroup>();
             Assert.IsNotNull(layout, "Prompt needs a HorizontalLayoutGroup for the padded auto-size pill.");
-            Assert.AreEqual(18, layout.padding.left);
-            Assert.AreEqual(18, layout.padding.right);
-            Assert.AreEqual(7, layout.padding.top);
-            Assert.AreEqual(7, layout.padding.bottom);
+            Assert.AreEqual(24, layout.padding.left);
+            Assert.AreEqual(24, layout.padding.right);
+            Assert.AreEqual(10, layout.padding.top);
+            Assert.AreEqual(10, layout.padding.bottom);
 
             Image bg = rt.GetComponent<Image>();
             Assert.IsNotNull(bg);
             Assert.Less(bg.color.a, 0.9f, "Prompt background must be lighter (alpha ~0.72) so it does not block the view.");
 
-            // Auto-sized: no longer the old fixed 760 px full-width bar, and never taller than ~40 px.
+            // Auto-sized: enlarged in v0.2.2 (20px font, 24/10 padding) while still compact instead of spanning the screen.
             yield return null;
             Assert.Less(rt.rect.width, 720f, $"Prompt must shrink-wrap its text instead of spanning the screen (width={rt.rect.width:F0}).");
-            Assert.Less(rt.rect.height, 44f, $"Prompt must stay a slim single-line pill (height={rt.rect.height:F0}).");
+            Assert.Less(rt.rect.height, 64f, $"Prompt must stay a slim single-line pill (height={rt.rect.height:F0}).");
 
             // Idle in the workshop with a car spawned and nothing aimed at -> the bar stays hidden.
             WorkshopController workshop = Object.FindFirstObjectByType<WorkshopController>();

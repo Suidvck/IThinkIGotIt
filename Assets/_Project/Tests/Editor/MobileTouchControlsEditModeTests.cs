@@ -160,8 +160,8 @@ namespace ITGI.Tests.Editor
             Assert.IsTrue(
                 (PlayerSettings.Android.targetArchitectures & AndroidArchitecture.ARM64) != 0,
                 "Android targetArchitectures must include ARM64.");
-            Assert.GreaterOrEqual(PlayerSettings.Android.bundleVersionCode, 3);
-            Assert.AreEqual("0.2.1", PlayerSettings.bundleVersion);
+            Assert.GreaterOrEqual(PlayerSettings.Android.bundleVersionCode, 5);
+            Assert.AreEqual("0.2.3", PlayerSettings.bundleVersion);
             Assert.IsTrue(PlayerSettings.stripEngineCode, "stripEngineCode must be enabled for Android APK optimization.");
         }
 
